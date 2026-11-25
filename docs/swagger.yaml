@@ -1,0 +1,1237 @@
+basePath: /api/v1
+definitions:
+  cyberpulse_backend_internal_models.Asset:
+    properties:
+      created_at:
+        type: string
+      criticality:
+        type: integer
+      id:
+        type: string
+      label:
+        type: string
+      masked_value:
+        type: string
+      owner_id:
+        type: string
+      status:
+        type: string
+      tags:
+        items:
+          type: string
+        type: array
+      type:
+        type: string
+      updated_at:
+        type: string
+      value:
+        type: string
+    type: object
+  cyberpulse_backend_internal_models.AssetCreateRequest:
+    properties:
+      criticality:
+        maximum: 5
+        minimum: 1
+        type: integer
+      label:
+        maxLength: 120
+        minLength: 2
+        type: string
+      tags:
+        items:
+          type: string
+        maxItems: 10
+        type: array
+      type:
+        enum:
+        - domain
+        - ip
+        - email
+        - url
+        - credential
+        type: string
+      value:
+        maxLength: 253
+        type: string
+    required:
+    - criticality
+    - label
+    - type
+    - value
+    type: object
+  cyberpulse_backend_internal_models.AssetUpdateRequest:
+    properties:
+      criticality:
+        maximum: 5
+        minimum: 1
+        type: integer
+      label:
+        maxLength: 120
+        minLength: 2
+        type: string
+      status:
+        enum:
+        - active
+        - monitoring
+        - inactive
+        type: string
+      tags:
+        items:
+          type: string
+        maxItems: 10
+        type: array
+    type: object
+  cyberpulse_backend_internal_models.AuditLog:
+    properties:
+      action:
+        type: string
+      actor_id:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      ip:
+        type: string
+      metadata:
+        additionalProperties: {}
+        type: object
+      resource_id:
+        type: string
+      resource_type:
+        type: string
+      user_agent:
+        type: string
+    type: object
+  cyberpulse_backend_internal_models.Incident:
+    properties:
+      asset_id:
+        type: string
+      assigned_to:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      owner_id:
+        type: string
+      resolved_at:
+        type: string
+      severity:
+        type: string
+      status:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  cyberpulse_backend_internal_models.IncidentCreateRequest:
+    properties:
+      asset_id:
+        type: string
+      description:
+        maxLength: 5000
+        minLength: 10
+        type: string
+      severity:
+        enum:
+        - low
+        - medium
+        - high
+        - critical
+        type: string
+      title:
+        maxLength: 180
+        minLength: 5
+        type: string
+    required:
+    - description
+    - severity
+    - title
+    type: object
+  cyberpulse_backend_internal_models.IncidentEvent:
+    properties:
+      action:
+        type: string
+      actor_id:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      incident_id:
+        type: string
+      note:
+        type: string
+      owner_id:
+        type: string
+    type: object
+  cyberpulse_backend_internal_models.IncidentEventRequest:
+    properties:
+      action:
+        enum:
+        - comment
+        - assigned
+        - status_changed
+        - escalated
+        - resolved
+        type: string
+      note:
+        maxLength: 2000
+        minLength: 2
+        type: string
+    required:
+    - action
+    - note
+    type: object
+  cyberpulse_backend_internal_models.IncidentUpdateRequest:
+    properties:
+      assigned_to:
+        type: string
+      description:
+        maxLength: 5000
+        minLength: 10
+        type: string
+      severity:
+        enum:
+        - low
+        - medium
+        - high
+        - critical
+        type: string
+      status:
+        enum:
+        - open
+        - investigating
+        - contained
+        - resolved
+        - closed
+        type: string
+      title:
+        maxLength: 180
+        minLength: 5
+        type: string
+    type: object
+  cyberpulse_backend_internal_models.LoginRequest:
+    properties:
+      code:
+        type: string
+      email:
+        maxLength: 254
+        type: string
+      password:
+        maxLength: 128
+        minLength: 8
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  cyberpulse_backend_internal_models.MFAChallengeRequest:
+    properties:
+      challenge_token:
+        type: string
+      code:
+        type: string
+    required:
+    - challenge_token
+    - code
+    type: object
+  cyberpulse_backend_internal_models.MFADisableRequest:
+    properties:
+      code:
+        type: string
+      password:
+        maxLength: 128
+        minLength: 8
+        type: string
+    required:
+    - code
+    - password
+    type: object
+  cyberpulse_backend_internal_models.MFAEnableRequest:
+    properties:
+      code:
+        type: string
+    required:
+    - code
+    type: object
+  cyberpulse_backend_internal_models.MFASetupResponse:
+    properties:
+      instructions:
+        type: string
+      qr_code:
+        type: string
+      secret:
+        type: string
+      uri:
+        type: string
+    type: object
+  cyberpulse_backend_internal_models.RegisterRequest:
+    properties:
+      email:
+        maxLength: 254
+        type: string
+      full_name:
+        maxLength: 120
+        minLength: 3
+        type: string
+      password:
+        maxLength: 128
+        type: string
+      role:
+        allOf:
+        - $ref: '#/definitions/cyberpulse_backend_internal_models.Role'
+        enum:
+        - admin
+        - analyst
+        - viewer
+    required:
+    - email
+    - full_name
+    - password
+    - role
+    type: object
+  cyberpulse_backend_internal_models.Role:
+    enum:
+    - admin
+    - analyst
+    - viewer
+    type: string
+    x-enum-varnames:
+    - RoleAdmin
+    - RoleAnalyst
+    - RoleViewer
+  cyberpulse_backend_internal_models.Scan:
+    properties:
+      created_at:
+        type: string
+      finished_at:
+        type: string
+      id:
+        type: string
+      owner_id:
+        type: string
+      provider:
+        type: string
+      raw:
+        additionalProperties: {}
+        type: object
+      risk_score:
+        type: number
+      source:
+        type: string
+      started_at:
+        type: string
+      status:
+        type: string
+      target:
+        type: string
+    type: object
+  cyberpulse_backend_internal_models.ScanRequest:
+    properties:
+      providers:
+        items:
+          type: string
+        maxItems: 3
+        minItems: 1
+        type: array
+      target:
+        maxLength: 253
+        type: string
+    required:
+    - providers
+    - target
+    type: object
+  cyberpulse_backend_internal_models.ThreatEvent:
+    properties:
+      confidence:
+        type: number
+      created_at:
+        type: string
+      id:
+        type: string
+      indicator:
+        type: string
+      is_read:
+        type: boolean
+      owner_id:
+        type: string
+      raw:
+        additionalProperties: {}
+        type: object
+      severity:
+        type: string
+      source:
+        type: string
+      source_mode:
+        type: string
+      summary:
+        type: string
+      title:
+        type: string
+    type: object
+  cyberpulse_backend_internal_models.ThreatLookupRequest:
+    properties:
+      provider:
+        enum:
+        - hibp
+        - shodan
+        - virustotal
+        - all
+        type: string
+      target:
+        maxLength: 253
+        type: string
+    required:
+    - provider
+    - target
+    type: object
+  cyberpulse_backend_internal_models.TokenResponse:
+    properties:
+      access_token:
+        type: string
+      challenge_token:
+        type: string
+      expires_in:
+        type: integer
+      mfa_required:
+        type: boolean
+      token_type:
+        type: string
+    type: object
+  cyberpulse_backend_internal_models.User:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      failed_logins:
+        type: integer
+      full_name:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      locked_until:
+        type: string
+      mfa_enabled:
+        type: boolean
+      role:
+        $ref: '#/definitions/cyberpulse_backend_internal_models.Role'
+      updated_at:
+        type: string
+    type: object
+  cyberpulse_backend_internal_models.UserActiveUpdateRequest:
+    properties:
+      is_active:
+        type: boolean
+    type: object
+  cyberpulse_backend_internal_models.UserRoleUpdateRequest:
+    properties:
+      role:
+        allOf:
+        - $ref: '#/definitions/cyberpulse_backend_internal_models.Role'
+        enum:
+        - admin
+        - analyst
+        - viewer
+    required:
+    - role
+    type: object
+host: localhost
+info:
+  contact:
+    name: CyberPulse SOC
+  description: Plataforma integral de gestión de vulnerabilidades, monitoreo de credenciales
+    comprometidas, threat intelligence y respuesta a incidentes.
+  license:
+    name: MIT
+  title: CyberPulse API
+  version: "1.0"
+paths:
+  /assets:
+    get:
+      parameters:
+      - description: Límite
+        in: query
+        name: limit
+        type: integer
+      - description: Desplazamiento
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/cyberpulse_backend_internal_models.Asset'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Lista activos monitoreados
+      tags:
+      - assets
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Activo
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/cyberpulse_backend_internal_models.AssetCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/cyberpulse_backend_internal_models.Asset'
+      security:
+      - BearerAuth: []
+      summary: Registra un activo monitoreado
+      tags:
+      - assets
+  /assets/{id}:
+    delete:
+      parameters:
+      - description: UUID del activo
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Elimina un activo propio
+      tags:
+      - assets
+    get:
+      parameters:
+      - description: UUID del activo
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Revelar credencial cifrada
+        in: query
+        name: reveal
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/cyberpulse_backend_internal_models.Asset'
+      security:
+      - BearerAuth: []
+      summary: Obtiene un activo por identificador
+      tags:
+      - assets
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: UUID del activo
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Cambios
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/cyberpulse_backend_internal_models.AssetUpdateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/cyberpulse_backend_internal_models.Asset'
+      security:
+      - BearerAuth: []
+      summary: Actualiza un activo propio
+      tags:
+      - assets
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Valida credenciales con Argon2id. Si MFA está activo devuelve un
+        challenge en lugar del token.
+      parameters:
+      - description: Credenciales
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/cyberpulse_backend_internal_models.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/cyberpulse_backend_internal_models.TokenResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "422":
+          description: Unprocessable Entity
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Autentica un usuario y emite un access token RS256
+      tags:
+      - auth
+  /auth/logout:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Cierra la sesión y revoca la familia de refresh tokens
+      tags:
+      - auth
+  /auth/me:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/cyberpulse_backend_internal_models.User'
+      security:
+      - BearerAuth: []
+      summary: Devuelve el usuario autenticado
+      tags:
+      - auth
+  /auth/mfa/disable:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Contraseña y código TOTP
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/cyberpulse_backend_internal_models.MFADisableRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Desactiva MFA validando contraseña y TOTP
+      tags:
+      - auth
+  /auth/mfa/enable:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Código TOTP
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/cyberpulse_backend_internal_models.MFAEnableRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Activa MFA tras validar un código TOTP
+      tags:
+      - auth
+  /auth/mfa/setup:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/cyberpulse_backend_internal_models.MFASetupResponse'
+      security:
+      - BearerAuth: []
+      summary: Genera un secreto TOTP y su código QR
+      tags:
+      - auth
+  /auth/mfa/verify:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Challenge y código TOTP
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/cyberpulse_backend_internal_models.MFAChallengeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/cyberpulse_backend_internal_models.TokenResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Verifica el código TOTP de un challenge MFA
+      tags:
+      - auth
+  /auth/refresh:
+    post:
+      description: Detecta reuso de refresh tokens y revoca toda la familia de sesión.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/cyberpulse_backend_internal_models.TokenResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Rota el refresh token y emite un nuevo access token
+      tags:
+      - auth
+  /auth/register:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Datos del usuario
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/cyberpulse_backend_internal_models.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/cyberpulse_backend_internal_models.User'
+      security:
+      - BearerAuth: []
+      summary: Crea un usuario (solo administrador)
+      tags:
+      - auth
+  /events/stream:
+    get:
+      parameters:
+      - description: Access token (EventSource no soporta cabeceras)
+        in: query
+        name: token
+        required: true
+        type: string
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: flujo SSE
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Suscripción Server-Sent Events a alertas en tiempo real
+      tags:
+      - events
+  /events/ws:
+    get:
+      produces:
+      - application/json
+      responses:
+        "101":
+          description: upgrade
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Suscripción WebSocket a alertas en tiempo real
+      tags:
+      - events
+  /incidents:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/cyberpulse_backend_internal_models.Incident'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Lista incidentes
+      tags:
+      - incidents
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Incidente
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/cyberpulse_backend_internal_models.IncidentCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/cyberpulse_backend_internal_models.Incident'
+      security:
+      - BearerAuth: []
+      summary: Crea un incidente
+      tags:
+      - incidents
+  /incidents/{id}:
+    delete:
+      parameters:
+      - description: UUID del incidente
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Elimina un incidente propio
+      tags:
+      - incidents
+    get:
+      parameters:
+      - description: UUID del incidente
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Obtiene un incidente y su bitácora
+      tags:
+      - incidents
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: UUID del incidente
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Cambios
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/cyberpulse_backend_internal_models.IncidentUpdateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/cyberpulse_backend_internal_models.Incident'
+      security:
+      - BearerAuth: []
+      summary: Actualiza el ciclo de vida de un incidente
+      tags:
+      - incidents
+  /incidents/{id}/events:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: UUID del incidente
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Entrada
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/cyberpulse_backend_internal_models.IncidentEventRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/cyberpulse_backend_internal_models.IncidentEvent'
+      security:
+      - BearerAuth: []
+      summary: Agrega una entrada a la bitácora del incidente
+      tags:
+      - incidents
+  /incidents/{id}/resolve:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: UUID del incidente
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Nota de resolución
+        in: body
+        name: request
+        schema:
+          additionalProperties:
+            type: string
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/cyberpulse_backend_internal_models.Incident'
+      security:
+      - BearerAuth: []
+      summary: Resuelve un incidente
+      tags:
+      - incidents
+  /metrics/dashboard:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Devuelve KPIs y series temporales del panel SOC
+      tags:
+      - metrics
+  /scans:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/cyberpulse_backend_internal_models.Scan'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Lista escaneos
+      tags:
+      - scans
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Objetivo y proveedores
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/cyberpulse_backend_internal_models.ScanRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Encola un análisis asíncrono de inteligencia de amenazas
+      tags:
+      - scans
+  /scans/{id}:
+    get:
+      parameters:
+      - description: UUID del escaneo
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Obtiene un escaneo con sus hallazgos
+      tags:
+      - scans
+  /scans/lookup:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Consulta
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/cyberpulse_backend_internal_models.ThreatLookupRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              additionalProperties: true
+              type: object
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Ejecuta una consulta sincrónica contra los proveedores seleccionados
+      tags:
+      - scans
+  /threats:
+    get:
+      parameters:
+      - description: Solo no leídos
+        in: query
+        name: unread_only
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/cyberpulse_backend_internal_models.ThreatEvent'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Lista eventos de inteligencia de amenazas
+      tags:
+      - threats
+  /threats/{id}/read:
+    patch:
+      parameters:
+      - description: UUID del evento
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Marca un evento de amenaza como leído
+      tags:
+      - threats
+  /users:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/cyberpulse_backend_internal_models.User'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Lista usuarios del sistema (solo admin)
+      tags:
+      - users
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Usuario
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/cyberpulse_backend_internal_models.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/cyberpulse_backend_internal_models.User'
+      security:
+      - BearerAuth: []
+      summary: Crea un usuario con rol RBAC (solo admin)
+      tags:
+      - users
+  /users/{id}/active:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: UUID del usuario
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Estado
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/cyberpulse_backend_internal_models.UserActiveUpdateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Activa o desactiva un usuario (solo admin)
+      tags:
+      - users
+  /users/{id}/role:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: UUID del usuario
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Rol
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/cyberpulse_backend_internal_models.UserRoleUpdateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Cambia el rol de un usuario (solo admin)
+      tags:
+      - users
+  /users/audit:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/cyberpulse_backend_internal_models.AuditLog'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Lista bitácora de auditoría (solo admin)
+      tags:
+      - users
+securityDefinitions:
+  BearerAuth:
+    description: Token JWT RS256 con prefijo Bearer.
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"
