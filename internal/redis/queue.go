@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"time"
+
+	goredis "github.com/redis/go-redis/v9"
 )
 
 const analysisQueueKey = "cyberpulse:analysis:jobs"
@@ -27,6 +29,10 @@ func (c *Client) EnqueueAnalysis(ctx context.Context, job AnalysisJob) error {
 
 func (c *Client) DequeueAnalysis(ctx context.Context, timeout time.Duration) (*AnalysisJob, error) {
 	result, err := c.rdb.BRPop(ctx, timeout, analysisQueueKey).Result()
+	if err == goredis.Nil {
+		// No hay trabajos en la cola: es un estado normal, no un error.
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}

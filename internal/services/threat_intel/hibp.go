@@ -92,7 +92,8 @@ func (c *HIBPClient) live(ctx context.Context, target string) (ProviderResult, e
 
 func (c *HIBPClient) endpoint(target string) string {
 	if strings.Contains(target, "@") {
-		return "https://api.pwnedpasswords.com/breachedaccount/" + url.PathEscape(target) + "?truncateResponse=false"
+		// La búsqueda por email pertenece a la API v3, no a Pwned Passwords.
+		return "https://haveibeenpwned.com/api/v3/breachedaccount/" + url.PathEscape(target) + "?truncateResponse=false"
 	}
 	digest := sha1.Sum([]byte(target))
 	return "https://api.pwnedpasswords.com/range/" + strings.ToUpper(hex.EncodeToString(digest[:])[:5])

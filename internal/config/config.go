@@ -73,14 +73,17 @@ func Load() (*Config, error) {
 	}
 
 	hasAllKeys := cfg.HIBPAPIKey != "" && cfg.ShodanAPIKey != "" && cfg.VirusTotalAPIKey != ""
+	hasAnyKey := cfg.HIBPAPIKey != "" || cfg.ShodanAPIKey != "" || cfg.VirusTotalAPIKey != ""
 	switch cfg.SandboxModeSetting {
 	case "auto":
 		cfg.SandboxMode = !hasAllKeys
 	case "always", "true", "1", "sandbox":
 		cfg.SandboxMode = true
 	case "never", "false", "0", "live":
-		if !hasAllKeys {
-			return nil, fmt.Errorf("SANDBOX_MODE=never requiere HIBP_API_KEY, SHODAN_API_KEY y VIRUSTOTAL_API_KEY")
+		// Los proveedores sin clave siguen usando sandbox de forma individual
+		// (UseSandbox devuelve true cuando apiKey está vacía).
+		if !hasAnyKey {
+			return nil, fmt.Errorf("SANDBOX_MODE=never requiere al menos una clave: HIBP_API_KEY, SHODAN_API_KEY o VIRUSTOTAL_API_KEY")
 		}
 	default:
 		return nil, fmt.Errorf("SANDBOX_MODE inválido: %s", cfg.SandboxModeSetting)

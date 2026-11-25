@@ -1,0 +1,7 @@
+.git
+.env
+*.log
+.DS_Store
+certs/*.pem
+certs/*.key
+certs/*.crt

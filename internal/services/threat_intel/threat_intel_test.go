@@ -79,6 +79,17 @@ func TestSandboxRejectsEmptyTarget(t *testing.T) {
 	}
 }
 
+func TestHIBPEmailUsesV3BreachedAccountEndpoint(t *testing.T) {
+	client := NewHIBPClient("key", false, time.Second)
+	endpoint := client.endpoint("user@example.com")
+	if !strings.HasPrefix(endpoint, "https://haveibeenpwned.com/api/v3/breachedaccount/") {
+		t.Fatalf("endpoint de email incorrecto: %q", endpoint)
+	}
+	if !strings.Contains(endpoint, "truncateResponse=false") {
+		t.Fatalf("faltan parámetros en el endpoint: %q", endpoint)
+	}
+}
+
 func TestHIBPRangeUsesKAnonymitySuffix(t *testing.T) {
 	target := "correct horse battery staple"
 	digest := sha1.Sum([]byte(target))

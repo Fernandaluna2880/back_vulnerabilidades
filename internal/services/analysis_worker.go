@@ -84,15 +84,16 @@ func (w *AnalysisWorkerPool) process(ctx context.Context, job *redisstore.Analys
 		log.Printf("worker: no se pudo crear escaneo: %v", err)
 		return
 	}
-	_ = w.db.UpdateScan(ctx, scanID, "running", 0, map[string]any{"status": "running"}, false)
+	_ = w.db.UpdateScan(ctx, scanID, "running", source, 0, map[string]any{"status": "running"}, false)
 
+	sourceMode := source
 	results, err := w.orch.Analyze(ctx, []string{job.Provider}, job.Target)
 	if err != nil || len(results) == 0 {
 		message := "El análisis externo no devolvió resultados; revisa la configuración de proveedores."
 		if err != nil {
 			message = err.Error()
 		}
-		_ = w.db.UpdateScan(ctx, scanID, "failed", 0, map[string]any{"error": message}, true)
+		_ = w.db.UpdateScan(ctx, scanID, "failed", sourceMode, 0, map[string]any{"error": message}, true)
 		w.hub.PublishToUser(ownerID, RealtimeEvent{
 			Type: "scan_failed", Title: "Análisis fallido", Message: message,
 			Severity: "high", UserID: ownerID,
@@ -101,7 +102,6 @@ func (w *AnalysisWorkerPool) process(ctx context.Context, job *redisstore.Analys
 	}
 
 	riskScore := 0.0
-	sourceMode := source
 	for _, result := range results {
 		if result.Score > riskScore {
 			riskScore = result.Score
@@ -126,7 +126,7 @@ func (w *AnalysisWorkerPool) process(ctx context.Context, job *redisstore.Analys
 		"source":    sourceMode,
 		"target":    job.Target,
 	}
-	if err := w.db.UpdateScan(ctx, scanID, "completed", riskScore, raw, true); err != nil {
+	if err := w.db.UpdateScan(ctx, scanID, "completed", sourceMode, riskScore, raw, true); err != nil {
 		log.Printf("worker: error actualizando escaneo: %v", err)
 	}
 	_ = w.db.CreateAuditLog(ctx, mustUUID(job.RequestedBy), "scan.completed", "scan", scanID.String(),

@@ -1,0 +1,6 @@
+.env
+/certs/*.pem
+/certs/*.key
+/certs/*.crt
+*.log
+.DS_Store

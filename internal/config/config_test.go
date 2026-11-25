@@ -68,6 +68,26 @@ func TestLoadUsesProvidersWhenAllKeysExist(t *testing.T) {
 	}
 }
 
+func TestLoadNeverModeAllowsPartialProviders(t *testing.T) {
+	prepareEnvironment(t)
+	t.Setenv("SANDBOX_MODE", "never")
+	t.Setenv("SHODAN_API_KEY", "shodan")
+	t.Setenv("VIRUSTOTAL_API_KEY", "vt")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SandboxMode {
+		t.Fatal("SANDBOX_MODE=never activó el sandbox global")
+	}
+	if cfg.UseSandbox("shodan") || cfg.UseSandbox("vt") {
+		t.Fatal("proveedores con clave deberían usar datos reales")
+	}
+	if !cfg.UseSandbox("") {
+		t.Fatal("el proveedor sin clave debería usar sandbox individual")
+	}
+}
+
 func TestLoadRejectsInvalidConfiguration(t *testing.T) {
 	prepareEnvironment(t)
 	t.Setenv("SANDBOX_MODE", "invalid")

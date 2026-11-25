@@ -362,15 +362,15 @@ func (db *DB) CreateScanWithID(ctx context.Context, id uuid.UUID, ownerID uuid.U
 	return err
 }
 
-func (db *DB) UpdateScan(ctx context.Context, id uuid.UUID, status string, score float64, raw map[string]any, finished bool) error {
+func (db *DB) UpdateScan(ctx context.Context, id uuid.UUID, status, source string, score float64, raw map[string]any, finished bool) error {
 	var finishedAt any
 	if finished {
 		finishedAt = time.Now().UTC()
 	}
 	_, err := db.Pool.Exec(ctx, `
-		UPDATE scans SET status = $1, risk_score = $2, raw = $3, finished_at = COALESCE($4, finished_at)
-		WHERE id = $5
-	`, status, score, jsonBytes(raw), finishedAt, id)
+		UPDATE scans SET status = $1, source = $2, risk_score = $3, raw = $4, finished_at = COALESCE($5, finished_at)
+		WHERE id = $6
+	`, status, source, score, jsonBytes(raw), finishedAt, id)
 	return err
 }
 
