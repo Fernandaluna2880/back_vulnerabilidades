@@ -11,6 +11,7 @@ import (
 	"cyberpulse/backend/internal/models"
 )
 
+// POST /auth/mfa/verify (público), POST /auth/mfa/setup, /auth/mfa/enable, /auth/mfa/disable.
 const refreshCookieName = "cyberpulse_refresh"
 
 func (a *API) setRefreshCookie(c *gin.Context, token string) {

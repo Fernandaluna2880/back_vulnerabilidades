@@ -1,5 +1,9 @@
 package threat_intel
 
+//   - Email: API v3 https://haveibeenpwned.com/api/v3/breachedaccount/{email}
+//   - Contraseñas: Pwned Passwords (k-anonimato) https://api.pwnedpasswords.com/range/{prefijo}
+//   - Clave: HIBP_API_KEY (header hibp-api-key). Si falta o falla -> sandbox / sandbox-fallback.
+
 import (
 	"context"
 	"crypto/sha1"

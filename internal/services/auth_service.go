@@ -1,5 +1,9 @@
 package services
 
+
+// SetupMFA (genera secreto+QR), EnableMFA, DisableMFA y verifyCode (login con código).
+// El secreto TOTP se cifra con AES-256-GCM en BD y cada código se consume una sola vez en Redis.
+
 import (
 	"context"
 	"time"

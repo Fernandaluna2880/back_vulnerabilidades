@@ -1,5 +1,9 @@
 package threat_intel
 
+// [MODIFICADO - VIRUSTOTAL] Reputación de URLs, IPs y dominios.
+//   - API real: https://www.virustotal.com/api/v3/{urls|ip_addresses|domains}/{id}
+//   - Clave: VIRUSTOTAL_API_KEY en .env (header x-apikey). Si falta o falla -> sandbox / sandbox-fallback.
+
 import (
 	"context"
 	"encoding/base64"

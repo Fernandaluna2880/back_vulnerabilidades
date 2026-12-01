@@ -37,6 +37,7 @@ type Config struct {
 	TLSKeyPath          string
 }
 
+// los proveedores con clave usan su API real y los que no tienen clave usan sandbox individual.
 func Load() (*Config, error) {
 	cfg := &Config{
 		AppEnv:              get("APP_ENV", "development"),

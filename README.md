@@ -71,6 +71,25 @@ Frontend: el de Vite (`../front_vulnerabilidades`, `npm run dev`) se abre en `ht
 | `deploy/nginx.conf` | Reverse proxy: HTTPS para clientes, HTTP para el frontend dockerizado, soporte SSE/WebSocket. |
 | `compose.yaml`, `Dockerfile`, `entrypoint.sh`, `Makefile` | Orquestación, build de la imagen y generación de certificados al arrancar. |
 
+### 2.1 Puntos modificados — localización rápida
+
+Todos los cambios llevan un comentario con prefijo `[MODIFICADO ...]`. Para encontrarlos:
+
+```bash
+grep -rn '\[MODIFICADO' --include='*.go' .
+```
+
+| Tema | Archivo | Marcador |
+| --- | --- | --- |
+| **HIBP** (Have I Been Pwned) | `internal/services/threat_intel/hibp.go` | `[MODIFICADO - HIBP]` (email v3 + Pwned Passwords range) |
+| **VirusTotal** | `internal/services/threat_intel/virustotal.go` | `[MODIFICADO - VIRUSTOTAL]` (API v3, header `x-apikey`) |
+| **Shodan** | `internal/services/threat_intel/shodan.go` | `[MODIFICADO - SHODAN]` (host real, query param `key`) |
+| **2FA / MFA** | `internal/crypto/totp.go` | `[MODIFICADO - 2FA/MFA]` (TOTP, QR, validación) |
+| **2FA / MFA** | `internal/services/auth_service.go` | `[MODIFICADO - 2FA/MFA]` (setup/enable/disable/verify) |
+| **2FA / MFA** | `internal/handlers/auth_handler.go` | `[MODIFICADO - 2FA/MFA]` (endpoints `/auth/mfa/*`) |
+| **Modo real parcial** | `internal/config/config.go` | `[MODIFICADO - MODO REAL PARCIAL]` (`Load` + `UseSandbox`) |
+| **Mapa en el código** | `cmd/api/main.go` | `MAPA RÁPIDO` (justo antes de `main()`) |
+
 ---
 
 ## 3. Arquitectura general

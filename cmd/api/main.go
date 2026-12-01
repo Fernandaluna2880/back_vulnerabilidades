@@ -35,6 +35,15 @@ import (
 // @in header
 // @name Authorization
 // @description Token JWT RS256 con prefijo Bearer.
+//
+// MAPA RÁPIDO — puntos modificados/localización:
+//
+//	HIBP (Have I Been Pwned) : internal/services/threat_intel/hibp.go
+//	VirusTotal              : internal/services/threat_intel/virustotal.go
+//	Shodan                  : internal/services/threat_intel/shodan.go
+//	2FA / MFA               : internal/crypto/totp.go, internal/services/auth_service.go,
+//	                          internal/handlers/auth_handler.go
+//	Modo real parcial       : internal/config/config.go (Load + UseSandbox)
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

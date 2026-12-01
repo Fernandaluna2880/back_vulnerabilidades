@@ -1,5 +1,9 @@
 package threat_intel
 
+
+//   - API real: https://api.shodan.io/shodan/host/{target}?key=...
+//   - Clave: SHODAN_API_KEY en .env. Si falta o falla -> sandbox / sandbox-fallback.
+
 import (
 	"context"
 	"encoding/json"

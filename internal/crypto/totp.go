@@ -1,5 +1,8 @@
 package crypto
 
+// [MODIFICADO - 2FA/MFA] TOTP de 6 dígitos / 30 s / SHA1, generación de QR (PNG data URL)
+// y URI otpauth:// para Google Authenticator, Authy, etc. Validación con skew de 1 periodo.
+
 import (
 	"bytes"
 	"encoding/base64"
