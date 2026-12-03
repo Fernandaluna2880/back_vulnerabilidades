@@ -1,4 +1,5 @@
 .env
+*.pem
 /certs/*.pem
 /certs/*.key
 /certs/*.crt

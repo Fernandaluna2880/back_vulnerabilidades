@@ -26,17 +26,31 @@ func newTestOrchestrator(analyzers map[string]Analyzer) *Orchestrator {
 
 func TestOrchestratorRunsSelectedProvidersConcurrently(t *testing.T) {
 	orchestrator := newTestOrchestrator(map[string]Analyzer{
-		"hibp":       stubAnalyzer{name: "hibp", result: threathub.ProviderResult{Provider: "hibp", Score: 10}},
+		"leakcheck":  stubAnalyzer{name: "leakcheck", result: threathub.ProviderResult{Provider: "leakcheck", Score: 10}},
 		"shodan":     stubAnalyzer{name: "shodan", result: threathub.ProviderResult{Provider: "shodan", Score: 20}},
 		"virustotal": stubAnalyzer{name: "virustotal", result: threathub.ProviderResult{Provider: "virustotal", Score: 30}},
 	})
 
-	results, err := orchestrator.Analyze(context.Background(), []string{"virustotal", "hibp"}, "example.com")
+	results, err := orchestrator.Analyze(context.Background(), []string{"virustotal", "leakcheck"}, "example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(results) != 2 || results[0].Provider != "hibp" || results[1].Provider != "virustotal" {
+	if len(results) != 2 || results[0].Provider != "leakcheck" || results[1].Provider != "virustotal" {
 		t.Fatalf("resultados inesperados: %+v", results)
+	}
+}
+
+func TestOrchestratorKeepsHIBPAliasWorking(t *testing.T) {
+	orchestrator := newTestOrchestrator(map[string]Analyzer{
+		"leakcheck": stubAnalyzer{name: "leakcheck", result: threathub.ProviderResult{Provider: "leakcheck", Score: 10}},
+	})
+
+	results, err := orchestrator.Analyze(context.Background(), []string{"hibp"}, "user@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 1 || results[0].Provider != "leakcheck" {
+		t.Fatalf("el alias hibp debería resolverse a leakcheck: %+v", results)
 	}
 }
 
@@ -49,16 +63,16 @@ func TestOrchestratorRejectsUnknownProvider(t *testing.T) {
 
 func TestOrchestratorReportsTotalFailure(t *testing.T) {
 	orchestrator := newTestOrchestrator(map[string]Analyzer{
-		"hibp": stubAnalyzer{name: "hibp", err: errors.New("upstream caído")},
+		"leakcheck": stubAnalyzer{name: "leakcheck", err: errors.New("upstream caído")},
 	})
-	if _, err := orchestrator.Analyze(context.Background(), []string{"hibp"}, "example.com"); err == nil {
+	if _, err := orchestrator.Analyze(context.Background(), []string{"leakcheck"}, "example.com"); err == nil {
 		t.Fatal("se ocultó el fallo de todos los proveedores")
 	}
 }
 
 func TestNormalizeProviders(t *testing.T) {
 	got := normalizeProviders([]string{"all", "hibp", "hibp", "invalid"})
-	if len(got) != 3 || got[0] != "hibp" || got[1] != "shodan" || got[2] != "virustotal" {
+	if len(got) != 3 || got[0] != "leakcheck" || got[1] != "shodan" || got[2] != "virustotal" {
 		t.Fatalf("normalización inesperada: %v", got)
 	}
 }

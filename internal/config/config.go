@@ -26,7 +26,7 @@ type Config struct {
 	RateLimitPerMinute  int
 	LoginRateLimit      int
 	MaxRequestBodyBytes int64
-	HIBPAPIKey          string
+	LeakCheckAPIKey     string
 	ShodanAPIKey        string
 	VirusTotalAPIKey    string
 	ThreatIntelTimeout  time.Duration
@@ -53,7 +53,7 @@ func Load() (*Config, error) {
 		RateLimitPerMinute:  getInt("RATE_LIMIT_PER_MINUTE", 120),
 		LoginRateLimit:      getInt("LOGIN_RATE_LIMIT_PER_MINUTE", 10),
 		MaxRequestBodyBytes: int64(getInt("MAX_REQUEST_BODY_BYTES", 1048576)),
-		HIBPAPIKey:          get("HIBP_API_KEY", ""),
+		LeakCheckAPIKey:     getLeakCheckKey(),
 		ShodanAPIKey:        get("SHODAN_API_KEY", ""),
 		VirusTotalAPIKey:    get("VIRUSTOTAL_API_KEY", ""),
 		ThreatIntelTimeout:  getDuration("THREAT_INTEL_TIMEOUT", 12*time.Second),
@@ -73,19 +73,17 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("los límites y el número de workers deben ser mayores a cero")
 	}
 
-	hasAllKeys := cfg.HIBPAPIKey != "" && cfg.ShodanAPIKey != "" && cfg.VirusTotalAPIKey != ""
-	hasAnyKey := cfg.HIBPAPIKey != "" || cfg.ShodanAPIKey != "" || cfg.VirusTotalAPIKey != ""
+	// LeakCheck tiene API pública sin clave: siempre puede consultar datos reales.
+	// Las claves de Shodan/VirusTotal siguen siendo opcionales.
+	hasAllKeys := cfg.ShodanAPIKey != "" && cfg.VirusTotalAPIKey != ""
 	switch cfg.SandboxModeSetting {
 	case "auto":
 		cfg.SandboxMode = !hasAllKeys
 	case "always", "true", "1", "sandbox":
 		cfg.SandboxMode = true
 	case "never", "false", "0", "live":
-		// Los proveedores sin clave siguen usando sandbox de forma individual
-		// (UseSandbox devuelve true cuando apiKey está vacía).
-		if !hasAnyKey {
-			return nil, fmt.Errorf("SANDBOX_MODE=never requiere al menos una clave: HIBP_API_KEY, SHODAN_API_KEY o VIRUSTOTAL_API_KEY")
-		}
+		// Los proveedores con clave usan su API real; los que no, sandbox
+		// individual. LeakCheck funciona sin clave, así que nunca cae en sandbox.
 	default:
 		return nil, fmt.Errorf("SANDBOX_MODE inválido: %s", cfg.SandboxModeSetting)
 	}
@@ -108,6 +106,23 @@ func Load() (*Config, error) {
 
 func (c *Config) UseSandbox(apiKey string) bool {
 	return c.SandboxMode || apiKey == ""
+}
+
+// SandboxFor indica si un proveedor debe usar datos simulados.
+// LeakCheck tiene API pública gratuita: en modo "auto" consulta datos reales
+// aunque falten las claves de Shodan/VirusTotal.
+func (c *Config) SandboxFor(provider string) bool {
+	switch c.SandboxModeSetting {
+	case "always", "true", "1", "sandbox":
+		return true
+	case "never", "false", "0", "live":
+		return false
+	default: // auto
+		if provider == "leakcheck" || provider == "hibp" {
+			return false
+		}
+		return c.SandboxMode
+	}
 }
 
 func loadAESKey(cfg *Config) ([]byte, error) {
@@ -149,6 +164,16 @@ func loadAESKey(cfg *Config) ([]byte, error) {
 		return nil, fmt.Errorf("AES key file debe contener 32 bytes")
 	}
 	return decoded, nil
+}
+
+// getLeakCheckKey acepta la variable del wrapper oficial (LEAKCHECK_APIKEY) y
+// el alias más descriptivo usado por este proyecto. La clave es opcional: sin
+// ella se usa la API pública gratuita de LeakCheck.
+func getLeakCheckKey() string {
+	if value := get("LEAKCHECK_APIKEY", ""); value != "" {
+		return value
+	}
+	return get("LEAKCHECK_API_KEY", "")
 }
 
 func get(key, fallback string) string {

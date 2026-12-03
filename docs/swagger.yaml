@@ -380,6 +380,7 @@ definitions:
     properties:
       provider:
         enum:
+        - leakcheck
         - hibp
         - shodan
         - virustotal

@@ -22,11 +22,19 @@ type Orchestrator struct {
 }
 
 func NewOrchestrator(cfg *config.Config) *Orchestrator {
-	hibp := threathub.NewHIBPClient(cfg.HIBPAPIKey, cfg.UseSandbox(cfg.HIBPAPIKey), cfg.ThreatIntelTimeout)
+	// Sin clave se usa la API pública de LeakCheck, así que no entra en sandbox
+	// individual por ausencia de key (a diferencia de Shodan/VirusTotal).
+	leakcheck := threathub.NewLeakCheckClient(cfg.LeakCheckAPIKey, cfg.SandboxFor("leakcheck"), cfg.ThreatIntelTimeout)
 	shodan := threathub.NewShodanClient(cfg.ShodanAPIKey, cfg.UseSandbox(cfg.ShodanAPIKey), cfg.ThreatIntelTimeout)
 	virustotal := threathub.NewVirusTotalClient(cfg.VirusTotalAPIKey, cfg.UseSandbox(cfg.VirusTotalAPIKey), cfg.ThreatIntelTimeout)
 	return &Orchestrator{
-		analyzers: map[string]Analyzer{"hibp": hibp, "shodan": shodan, "virustotal": virustotal},
+		// "hibp" se conserva como alias de entrada para clients antiguos.
+		analyzers: map[string]Analyzer{
+			"leakcheck":  leakcheck,
+			"hibp":       leakcheck,
+			"shodan":     shodan,
+			"virustotal": virustotal,
+		},
 		semaphore: make(chan struct{}, cfg.ThreatIntelWorkers),
 	}
 }
@@ -39,7 +47,7 @@ func (o *Orchestrator) Analyze(ctx context.Context, providers []string, target s
 	}
 	selected := normalizeProviders(providers)
 	if len(selected) == 0 {
-		selected = []string{"hibp", "shodan", "virustotal"}
+		selected = []string{"leakcheck", "shodan", "virustotal"}
 	}
 
 	type outcome struct {
@@ -91,7 +99,7 @@ func (o *Orchestrator) Analyze(ctx context.Context, providers []string, target s
 
 func knownProvider(provider string) bool {
 	switch provider {
-	case "hibp", "shodan", "virustotal":
+	case "leakcheck", "hibp", "shodan", "virustotal":
 		return true
 	default:
 		return false
@@ -103,10 +111,12 @@ func normalizeProviders(providers []string) []string {
 	for _, provider := range providers {
 		switch provider {
 		case "all":
-			unique["hibp"] = true
+			unique["leakcheck"] = true
 			unique["shodan"] = true
 			unique["virustotal"] = true
-		case "hibp", "shodan", "virustotal":
+		case "hibp": // alias legado
+			unique["leakcheck"] = true
+		case "leakcheck", "shodan", "virustotal":
 			unique[provider] = true
 		}
 	}

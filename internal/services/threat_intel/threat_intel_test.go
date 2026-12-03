@@ -2,8 +2,6 @@ package threat_intel
 
 import (
 	"context"
-	"crypto/sha1"
-	"encoding/hex"
 	"strings"
 	"testing"
 	"time"
@@ -16,9 +14,9 @@ func TestSandboxProvidersAreDeterministic(t *testing.T) {
 		analyze func(context.Context, string) (ProviderResult, error)
 	}{
 		{
-			name: "hibp",
+			name: "leakcheck",
 			analyze: func(ctx context.Context, target string) (ProviderResult, error) {
-				return NewHIBPClient("", true, time.Second).Analyze(ctx, target)
+				return NewLeakCheckClient("", true, time.Second).Analyze(ctx, target)
 			},
 		},
 		{
@@ -63,7 +61,7 @@ func TestSandboxRejectsEmptyTarget(t *testing.T) {
 	ctx := context.Background()
 	clients := []func(context.Context, string) (ProviderResult, error){
 		func(ctx context.Context, target string) (ProviderResult, error) {
-			return NewHIBPClient("", true, time.Second).Analyze(ctx, target)
+			return NewLeakCheckClient("", true, time.Second).Analyze(ctx, target)
 		},
 		func(ctx context.Context, target string) (ProviderResult, error) {
 			return NewShodanClient("", true, time.Second).Analyze(ctx, target)
@@ -79,45 +77,61 @@ func TestSandboxRejectsEmptyTarget(t *testing.T) {
 	}
 }
 
-func TestHIBPEmailUsesV3BreachedAccountEndpoint(t *testing.T) {
-	client := NewHIBPClient("key", false, time.Second)
-	endpoint := client.endpoint("user@example.com")
-	if !strings.HasPrefix(endpoint, "https://haveibeenpwned.com/api/v3/breachedaccount/") {
-		t.Fatalf("endpoint de email incorrecto: %q", endpoint)
-	}
-	if !strings.Contains(endpoint, "truncateResponse=false") {
-		t.Fatalf("faltan parámetros en el endpoint: %q", endpoint)
+func TestLeakCheckPublicEndpointUsesCheckParameter(t *testing.T) {
+	client := NewLeakCheckClient("", false, time.Second)
+	endpoint := client.publicEndpoint(normalizePublicQuery("user@example.com"))
+	if endpoint != "https://leakcheck.io/api/public?check=user%40example.com" {
+		t.Fatalf("endpoint público inesperado: %q", endpoint)
 	}
 }
 
-func TestHIBPRangeUsesKAnonymitySuffix(t *testing.T) {
-	target := "correct horse battery staple"
-	digest := sha1.Sum([]byte(target))
-	complete := hex.EncodeToString(digest[:])
-	prefix := strings.ToUpper(complete[:5])
-	suffix := strings.ToUpper(complete[5:])
-
-	client := NewHIBPClient("", true, time.Second)
-	if endpoint := client.endpoint(target); !strings.HasSuffix(endpoint, "/range/"+prefix) {
-		t.Fatalf("prefijo HIBP inesperado: %q", endpoint)
+func TestLeakCheckPublicResultExtractsSourcesAndFields(t *testing.T) {
+	client := NewLeakCheckClient("", false, time.Second)
+	payload := leakCheckPublicResponse{
+		Success: true,
+		Found:   3,
+		Fields:  []string{"username", "first_name", "address"},
+		Sources: []struct {
+			Name string `json:"name"`
+			Date string `json:"date"`
+		}{
+			{Name: "Evony.com", Date: "2016-07"},
+			{Name: "Zynga.com", Date: "2019-09"},
+		},
 	}
 
-	body := "00000:1\r\n" + suffix + ":123456\r\nFFFFF:7\r\n"
-	result := client.rangeResult(target, body)
-	if matches, ok := result.Raw["matches"].(int); !ok || matches != 123456 {
-		t.Fatalf("k-anonimato no correlacionó el sufijo: %+v", result.Raw)
+	result := client.publicResult("user@example.com", payload)
+	if result.Provider != "leakcheck" || result.Source != "live" {
+		t.Fatalf("proveedor/origen inesperados: %+v", result)
 	}
-	if result.Score <= 45 {
-		t.Fatalf("score inesperado para una coincidencia real: %f", result.Score)
+	if result.Score <= 40 || result.Severity == "info" {
+		t.Fatalf("score o severidad incoherentes: %+v", result)
+	}
+	if len(result.Indicators) != 2 || !strings.Contains(result.Indicators[0], "Evony.com") {
+		t.Fatalf("fuentes no extraídas: %+v", result.Indicators)
+	}
+	if len(result.Findings) != 1 {
+		t.Fatalf("esperaba un hallazgo, obtuve %d", len(result.Findings))
+	}
+	if _, ok := result.Raw["mode"]; !ok {
+		t.Fatal("falta el modo en raw")
+	}
+}
+
+func TestLeakCheckCleanResultIsLowRisk(t *testing.T) {
+	client := NewLeakCheckClient("", false, time.Second)
+	result := client.publicResult("user@example.com", leakCheckPublicResponse{Success: true, Found: 0})
+	if result.Score > 10 || result.Severity != "info" || len(result.Findings) != 0 {
+		t.Fatalf("resultado limpio inesperado: %+v", result)
 	}
 }
 
 func TestFallbackPreservesSourceAndSummary(t *testing.T) {
-	client := NewHIBPClient("", true, time.Millisecond)
+	client := NewLeakCheckClient("", true, time.Millisecond)
 	result := client.sandboxResult("user@example.com")
 	result.Source = "sandbox-fallback"
-	result.Summary = FallbackSummary("hibp", "timeout")
-	if !strings.Contains(result.Source, "fallback") || !strings.Contains(result.Summary, "HIBP") {
+	result.Summary = FallbackSummary("leakcheck", "timeout")
+	if !strings.Contains(result.Source, "fallback") || !strings.Contains(result.Summary, "LEAKCHECK") {
 		t.Fatalf("trazabilidad de fallback perdida: %+v", result)
 	}
 }

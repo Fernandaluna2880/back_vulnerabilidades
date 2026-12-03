@@ -210,12 +210,12 @@ type AssetUpdateRequest struct {
 
 type ScanRequest struct {
 	Target    string   `json:"target" validate:"required,max=253"`
-	Providers []string `json:"providers" validate:"required,min=1,max=3,dive,oneof=hibp shodan virustotal all"`
+	Providers []string `json:"providers" validate:"required,min=1,max=3,dive,oneof=leakcheck hibp shodan virustotal all"`
 }
 
 type ThreatLookupRequest struct {
 	Target   string `json:"target" validate:"required,max=253"`
-	Provider string `json:"provider" validate:"required,oneof=hibp shodan virustotal all"`
+	Provider string `json:"provider" validate:"required,oneof=leakcheck hibp shodan virustotal all"`
 }
 
 type IncidentCreateRequest struct {

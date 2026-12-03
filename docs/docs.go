@@ -1824,6 +1824,7 @@ const docTemplate = `{
                 "provider": {
                     "type": "string",
                     "enum": [
+                        "leakcheck",
                         "hibp",
                         "shodan",
                         "virustotal",

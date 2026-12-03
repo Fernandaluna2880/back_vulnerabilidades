@@ -85,3 +85,7 @@ func SeverityFromScore(score float64) string {
 func FallbackSummary(provider, reason string) string {
 	return fmt.Sprintf("%s ejecutado en modo sandbox de contingencia: %s", strings.ToUpper(provider), reason)
 }
+
+func roundScore(value float64) float64 {
+	return math.Round(value*100) / 100
+}

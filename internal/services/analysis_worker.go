@@ -77,7 +77,7 @@ func (w *AnalysisWorkerPool) process(ctx context.Context, job *redisstore.Analys
 		scanID = uuid.New()
 	}
 	source := "live"
-	if w.cfg.SandboxMode {
+	if w.cfg.SandboxFor(job.Provider) {
 		source = "sandbox"
 	}
 	if err := w.db.CreateScanWithID(ctx, scanID, ownerID, job.Provider, job.Target, source); err != nil {

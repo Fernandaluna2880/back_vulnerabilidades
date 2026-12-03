@@ -88,10 +88,10 @@ func (db *DB) Seed(ctx context.Context, aes *crypto.AESGCM, pepper string) error
 		ago              time.Duration
 	}{
 		{adminID, "shodan", "203.0.113.42", 86.5, 2 * time.Hour},
-		{adminID, "hibp", "soc@cyberpulse.local", 72.0, 26 * time.Hour},
+		{adminID, "leakcheck", "soc@cyberpulse.local", 72.0, 26 * time.Hour},
 		{adminID, "virustotal", "produccion.cyberpulse.local", 34.5, 4 * 24 * time.Hour},
 		{analystID, "virustotal", "analitica.example.org", 18.0, 3 * time.Hour},
-		{viewerID, "hibp", "viewer@cyberpulse.local", 12.0, 5 * time.Hour},
+		{viewerID, "leakcheck", "viewer@cyberpulse.local", 12.0, 5 * time.Hour},
 	}
 
 	scanIDs := make([]uuid.UUID, len(scanSpecs))
@@ -144,10 +144,10 @@ func (db *DB) Seed(ctx context.Context, aes *crypto.AESGCM, pepper string) error
 		ago                         time.Duration
 	}{
 		{adminID, "shodan", "203.0.113.42", "critical", "Nuevos puertos expuestos", "Shodan detectó servicios críticos recién publicados en el activo perimetral.", 94, 35 * time.Minute},
-		{adminID, "hibp", "soc@cyberpulse.local", "high", "Credencial en brecha conocida", "La cuenta aparece en una filtración con más de 2 millones de registros.", 88, 3 * time.Hour},
+		{adminID, "leakcheck", "soc@cyberpulse.local", "high", "Credencial en brecha conocida", "La cuenta aparece en una filtración con más de 2 millones de registros.", 88, 3 * time.Hour},
 		{adminID, "virustotal", "produccion.cyberpulse.local", "medium", "Cambio en reputación", "Un motor de reputación reclasificó el dominio como sospechoso.", 67, 9 * time.Hour},
 		{analystID, "virustotal", "analitica.example.org", "low", "Señal de inteligencia", "Se detectó una resolución DNS nueva asociada al dominio.", 45, 6 * time.Hour},
-		{viewerID, "hibp", "viewer@cyberpulse.local", "info", "Verificación completada", "La cuenta fue verificada sin hallazgos críticos.", 99, 4 * time.Hour},
+		{viewerID, "leakcheck", "viewer@cyberpulse.local", "info", "Verificación completada", "La cuenta fue verificada sin hallazgos críticos.", 99, 4 * time.Hour},
 	}
 
 	for _, threat := range threatSpecs {

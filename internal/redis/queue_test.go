@@ -23,7 +23,7 @@ func TestDequeueAnalysisConsumesQueuedJob(t *testing.T) {
 	client, _ := newTestClient(t)
 	defer client.Close()
 	ctx := context.Background()
-	want := AnalysisJob{ID: "scan-1", OwnerID: "user-1", Provider: "hibp", Target: "user@example.com"}
+	want := AnalysisJob{ID: "scan-1", OwnerID: "user-1", Provider: "leakcheck", Target: "user@example.com"}
 
 	if err := client.EnqueueAnalysis(ctx, want); err != nil {
 		t.Fatal(err)

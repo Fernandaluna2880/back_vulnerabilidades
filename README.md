@@ -41,7 +41,25 @@ Frontend: el de Vite (`../front_vulnerabilidades`, `npm run dev`) se abre en `ht
 
 ---
 
-## 2. Mapa del código: dónde está cada parte importante
+## 2. Dónde encontrar lo más importante
+
+Referencia rápida para ubicarse en el proyecto sin recorrer todo el código.
+
+| Si buscas... | Dónde está | Por qué importa |
+| --- | --- | --- |
+| **Arranque de la app** | `cmd/api/main.go` | Punto de entrada: carga config, conecta DB/Redis, registra middlewares/rutas, arranca workers y shutdown. |
+| **Rutas / endpoints** | `cmd/api/main.go` (registro) + `internal/handlers/` | Define la API expuesta; cada handler atiende un recurso (`auth`, `assets`, `scan`, `threat`, `incident`, etc.). |
+| **Lógica de negocio** | `internal/services/` | Reglas principales: auth/MFA, orquestación de análisis, workers, incidentes y tiempo real. |
+| **Consultas SQL / persistencia** | `internal/database/store.go` + `internal/database/migrations/` | `store.go` concentra consultas; migraciones definen esquema, índices y vistas. |
+| **Modelos y contratos** | `internal/models/models.go` | Entidades, requests/responses y validaciones del dominio. |
+| **Configuración y entorno** | `internal/config/config.go` + `.env.example` | Variables, defaults, validación y modo sandbox/real por proveedor. |
+| **Seguridad** | `internal/crypto/`, `internal/middleware/`, `internal/redis/token_store.go` | JWT, Argon2id, AES, MFA/TOTP, RBAC, rate limit, sanitización y manejo de sesiones. |
+| **Integraciones threat intel** | `internal/services/threat_intel/` | Clientes LeakCheck, Shodan, VirusTotal; sandbox/fallback y scoring. |
+| **Tiempo real** | `internal/services/realtime_hub.go` + `internal/handlers/events_handler.go` | Publicación y entrega de eventos por SSE/WebSocket. |
+| **Infra/ejecución** | `compose.yaml`, `Dockerfile`, `Makefile`, `deploy/nginx.conf` | Cómo se levanta, construye y expone el proyecto. |
+| **Documentación API** | `docs/` + `https://localhost/swagger/index.html` | Swagger/OpenAPI generado desde anotaciones. |
+
+### 2.1 Mapa detallado del código
 
 | Ruta | Qué contiene |
 | --- | --- |
@@ -56,9 +74,9 @@ Frontend: el de Vite (`../front_vulnerabilidades`, `npm run dev`) se abre en `ht
 | `internal/services/orchestrator.go` | Selecciona proveedores, los ejecuta en paralelo con semáforo y unifica resultados. |
 | `internal/services/incident_service.go` | Reglas de negocio de incidentes: bitácora, auditoría y eventos en tiempo real. |
 | `internal/services/realtime_hub.go` | Bus in-memory que distribuye eventos por usuario/rol a SSE y WebSocket. |
-| `internal/services/threat_intel/` | Clientes de **HIBP**, **Shodan** y **VirusTotal**, modo sandbox determinista y `common.go` con scoring/severidad. |
+| `internal/services/threat_intel/` | Clientes de **LeakCheck**, **Shodan** y **VirusTotal**, modo sandbox determinista y `common.go` con scoring/severidad. |
 | `internal/database/db.go` | Pool pgx, reintento de conexión y ejecución de migraciones embebidas. |
-| `internal/database/migrations/` | `001_init.sql` (tablas), `002_indexes.sql`, `003_views.sql`, `004_asset_risk_fix.sql` (recrea las vistas). |
+| `internal/database/migrations/` | `001_init.sql` (tablas), `002_indexes.sql`, `003_views.sql`, `004_asset_risk_fix.sql` (recrea las vistas), `005_leakcheck_provider.sql` (proveedor LeakCheck). |
 | `internal/database/seeder.go` | Datos de demostración: 3 usuarios, activos, scans, findings, amenazas, incidentes y auditoría. Solo si la tabla `users` está vacía. |
 | `internal/database/store.go` | Todas las consultas SQL y mapeo a modelos, incluido el cálculo de métricas del dashboard. |
 | `internal/redis/client.go` | Cliente Redis con timeout y ping inicial. |
@@ -71,7 +89,7 @@ Frontend: el de Vite (`../front_vulnerabilidades`, `npm run dev`) se abre en `ht
 | `deploy/nginx.conf` | Reverse proxy: HTTPS para clientes, HTTP para el frontend dockerizado, soporte SSE/WebSocket. |
 | `compose.yaml`, `Dockerfile`, `entrypoint.sh`, `Makefile` | Orquestación, build de la imagen y generación de certificados al arrancar. |
 
-### 2.1 Puntos modificados — localización rápida
+### 2.2 Puntos modificados — localización rápida
 
 Todos los cambios llevan un comentario con prefijo `[MODIFICADO ...]`. Para encontrarlos:
 
@@ -81,7 +99,7 @@ grep -rn '\[MODIFICADO' --include='*.go' .
 
 | Tema | Archivo | Marcador |
 | --- | --- | --- |
-| **HIBP** (Have I Been Pwned) | `internal/services/threat_intel/hibp.go` | `[MODIFICADO - HIBP]` (email v3 + Pwned Passwords range) |
+| **LeakCheck** | `internal/services/threat_intel/leakcheck.go` | API pública sin clave (email/usuario/hash) y Pro v2 opcional con `LEAKCHECK_API_KEY` |
 | **VirusTotal** | `internal/services/threat_intel/virustotal.go` | `[MODIFICADO - VIRUSTOTAL]` (API v3, header `x-apikey`) |
 | **Shodan** | `internal/services/threat_intel/shodan.go` | `[MODIFICADO - SHODAN]` (host real, query param `key`) |
 | **2FA / MFA** | `internal/crypto/totp.go` | `[MODIFICADO - 2FA/MFA]` (TOTP, QR, validación) |
@@ -127,9 +145,9 @@ Los workers de análisis son consumidores en segundo plano del mismo Redis: el h
 
 `config.Load()` valida que existan `DATABASE_URL` y `REDIS_URL`, comprueba límites numéricos y define el modo sandbox:
 
-- Con las tres claves externas (`HIBP_API_KEY`, `SHODAN_API_KEY`, `VIRUSTOTAL_API_KEY`) → modo real.
-- `SANDBOX_MODE=auto`: si falta alguna clave, activa sandbox **global** (todos los proveedores simulados).
-- `SANDBOX_MODE=never`: requiere al menos una clave; cada proveedor con clave usa su API real y el que no tiene clave usa sandbox individual (`UseSandbox` devuelve `true` para clave vacía). Así se puede trabajar con datos reales parciales, por ejemplo Shodan + VirusTotal reales y HIBP simulado.
+- **LeakCheck siempre está disponible sin clave** mediante su API pública gratuita (1 req/s). `LEAKCHECK_API_KEY` es opcional y activa la Pro API v2 (registros completos).
+- `SANDBOX_MODE=auto`: Shodan/VirusTotal se simulan si les falta la clave, pero **LeakCheck consulta datos reales** porque no necesita clave.
+- `SANDBOX_MODE=never`: cada proveedor con clave usa su API real; el que no tiene clave usa sandbox individual (`UseSandbox` devuelve `true` para clave vacía). LeakCheck público sigue en vivo.
 
 La llave AES se lee de `AES_256_KEY` (base64 de 32 bytes) o se genera en `AES_KEY_PATH`. Las llaves RSA y el certificado TLS los crea `certs/generate_certs.sh` antes de iniciar la API.
 
@@ -183,7 +201,7 @@ Tres usos claramente separados:
 ```
 POST /scans → handler encola uno o más trabajos → 202 {scan_ids}
    ↓ (worker pool, ThreatIntelWorkers goroutines)
-Orchestrator.Analyze → HIBP/Shodan/VirusTotal en paralelo → findings + threat_events
+Orchestrator.Analyze → LeakCheck/Shodan/VirusTotal en paralelo → findings + threat_events
    ↓
 UpdateScan(completed) → RealtimeHub.Publish("scan_completed")
 ```
@@ -258,11 +276,34 @@ python3 docs/generate_openapi3.py docs   # convierte a OpenAPI 3
 | `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL` | `15m`, `168h` | Vigencia de tokens. |
 | `RATE_LIMIT_PER_MINUTE`, `LOGIN_RATE_LIMIT_PER_MINUTE` | `120`, `10` | Límites general y de login. |
 | `MAX_REQUEST_BODY_BYTES` | `1048576` | Tope del cuerpo JSON. |
-| `HIBP_API_KEY`, `SHODAN_API_KEY`, `VIRUSTOTAL_API_KEY` | vacías | Proveedores reales. Sin clave, ese proveedor usa sandbox (en modo `never`). |
-| `SANDBOX_MODE` | `auto` | `auto` (sandbox global hasta tener las tres), `always`, `never` (real por proveedor con clave). |
+| `LEAKCHECK_API_KEY` / `LEAKCHECK_APIKEY` | vacía | Opcional. Sin clave se usa la API pública gratuita de LeakCheck; con clave, la Pro API v2. |
+| `SHODAN_API_KEY`, `VIRUSTOTAL_API_KEY` | vacías | Proveedores reales. Sin clave, ese proveedor usa sandbox (en modo `never`). |
+| `SANDBOX_MODE` | `auto` | `auto` (LeakCheck real + Shodan/VT simulados sin clave), `always`, `never` (real por proveedor con clave). |
 | `THREAT_INTEL_TIMEOUT`, `THREAT_INTEL_WORKERS` | `12s`, `4` | Timeout por proveedor y nº de workers. |
 
 La lista completa está en `.env.example`.
+
+### 7.1 LeakCheck en 3 pasos (sin tarjeta ni API key)
+
+1. **Probar la API pública** (no requiere registro):
+   ```bash
+   curl "https://leakcheck.io/api/public?check=tu-correo@ejemplo.com"
+   ```
+   Devuelve `found`, `fields` y `sources` (fuentes y tipos de datos, nunca los valores).
+2. **Configurar el proyecto**: no hace falta clave. Deja `LEAKCHECK_API_KEY` vacía y arranca la API. El cliente ya usa `https://leakcheck.io/api/public`.
+3. **Cumplir la atribución**: la API pública es gratis incluso para uso comercial si muestras un enlace **“Powered by LeakCheck”**. La UI del escáner ya lo incluye.
+
+**¿Quieres registros completos? (opcional, plan Pro desde $9.99/mes)**
+
+1. Crea una cuenta en [leakcheck.io](https://leakcheck.io).
+2. Entra en **Account settings → API** y copia tu clave (≥ 40 caracteres).
+3. Expórtala como `LEAKCHECK_API_KEY` (o `LEAKCHECK_APIKEY`) en `.env` y reinicia:
+   ```bash
+   LEAKCHECK_API_KEY=tu_clave_de_leakcheck
+   ```
+   Con clave, el cliente usa `https://leakcheck.io/api/v2/query/{query}` y el header `X-API-Key`.
+
+> La API pública acepta email, hash SHA256 de email truncado a 24 caracteres o usuario (mín. 3). Para dominios/IPs usa Shodan o VirusTotal.
 
 ---
 

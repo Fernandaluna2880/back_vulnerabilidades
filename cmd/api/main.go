@@ -38,7 +38,7 @@ import (
 //
 // MAPA RÁPIDO — puntos modificados/localización:
 //
-//	HIBP (Have I Been Pwned) : internal/services/threat_intel/hibp.go
+//	LeakCheck (brechas)     : internal/services/threat_intel/leakcheck.go
 //	VirusTotal              : internal/services/threat_intel/virustotal.go
 //	Shodan                  : internal/services/threat_intel/shodan.go
 //	2FA / MFA               : internal/crypto/totp.go, internal/services/auth_service.go,

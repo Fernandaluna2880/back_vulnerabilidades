@@ -17,10 +17,12 @@ func normalizeProviders(providers []string) []string {
 	for _, provider := range providers {
 		switch provider {
 		case "all":
-			selected["hibp"] = true
+			selected["leakcheck"] = true
 			selected["shodan"] = true
 			selected["virustotal"] = true
-		case "hibp", "shodan", "virustotal":
+		case "hibp": // alias legado
+			selected["leakcheck"] = true
+		case "leakcheck", "shodan", "virustotal":
 			selected[provider] = true
 		}
 	}
@@ -52,12 +54,12 @@ func (a *API) TriggerScan(c *gin.Context) {
 		return
 	}
 	providers := normalizeProviders(request.Providers)
-	source := "live"
-	if a.cfg.SandboxMode {
-		source = "sandbox"
-	}
 	scanIDs := make([]string, 0, len(providers))
 	for _, provider := range providers {
+		source := "live"
+		if a.cfg.SandboxFor(provider) {
+			source = "sandbox"
+		}
 		id := uuid.New()
 		if err := a.db.CreateScanWithID(c.Request.Context(), id, mustUUID(user.ID), provider, request.Target, source); err != nil {
 			handleError(c, err)

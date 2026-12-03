@@ -1170,6 +1170,7 @@ components:
         provider:
           type: string
           enum:
+          - leakcheck
           - hibp
           - shodan
           - virustotal

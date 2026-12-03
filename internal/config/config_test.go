@@ -38,7 +38,7 @@ func prepareEnvironment(t *testing.T) {
 	t.Setenv("JWT_PRIVATE_KEY_PATH", filepath.Join(dir, "private.pem"))
 	t.Setenv("JWT_PUBLIC_KEY_PATH", filepath.Join(dir, "public.pem"))
 	t.Setenv("SANDBOX_MODE", "auto")
-	t.Setenv("HIBP_API_KEY", "")
+	t.Setenv("LEAKCHECK_API_KEY", "")
 	t.Setenv("SHODAN_API_KEY", "")
 	t.Setenv("VIRUSTOTAL_API_KEY", "")
 }
@@ -56,14 +56,14 @@ func TestLoadEnablesSandboxWhenKeysAreMissing(t *testing.T) {
 
 func TestLoadUsesProvidersWhenAllKeysExist(t *testing.T) {
 	prepareEnvironment(t)
-	t.Setenv("HIBP_API_KEY", "hibp")
+	t.Setenv("LEAKCHECK_API_KEY", "leakcheck")
 	t.Setenv("SHODAN_API_KEY", "shodan")
 	t.Setenv("VIRUSTOTAL_API_KEY", "vt")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.SandboxMode || cfg.UseSandbox("hibp") {
+	if cfg.SandboxMode || cfg.SandboxFor("leakcheck") || cfg.UseSandbox("shodan") {
 		t.Fatal("sandbox activado a pesar de tener todas las claves")
 	}
 }
@@ -86,6 +86,34 @@ func TestLoadNeverModeAllowsPartialProviders(t *testing.T) {
 	if !cfg.UseSandbox("") {
 		t.Fatal("el proveedor sin clave debería usar sandbox individual")
 	}
+	if cfg.SandboxFor("leakcheck") {
+		t.Fatal("LeakCheck usa API pública: no debe caer en sandbox")
+	}
+}
+
+func TestLoadAutoUsesLiveLeakCheckWithoutKeys(t *testing.T) {
+	prepareEnvironment(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.SandboxMode {
+		t.Fatal("el modo auto debería simular proveedores con clave faltante")
+	}
+	if cfg.SandboxFor("leakcheck") || cfg.SandboxFor("hibp") {
+		t.Fatal("LeakCheck público debe consultar datos reales sin clave")
+	}
+	if !cfg.SandboxFor("shodan") {
+		t.Fatal("Shodan sin clave debería usar sandbox")
+	}
+}
+
+func TestLoadNeverModeWorksWithoutKeysForPublicLeakCheck(t *testing.T) {
+	prepareEnvironment(t)
+	t.Setenv("SANDBOX_MODE", "never")
+	if _, err := Load(); err != nil {
+		t.Fatalf("LeakCheck público debería permitir modo never sin claves: %v", err)
+	}
 }
 
 func TestLoadRejectsInvalidConfiguration(t *testing.T) {
@@ -93,12 +121,6 @@ func TestLoadRejectsInvalidConfiguration(t *testing.T) {
 	t.Setenv("SANDBOX_MODE", "invalid")
 	if _, err := Load(); err == nil {
 		t.Fatal("se aceptó SANDBOX_MODE inválido")
-	}
-
-	prepareEnvironment(t)
-	t.Setenv("SANDBOX_MODE", "never")
-	if _, err := Load(); err == nil {
-		t.Fatal("SANDBOX_MODE=never debería exigir claves reales")
 	}
 
 	prepareEnvironment(t)
