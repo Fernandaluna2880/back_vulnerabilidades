@@ -1,5 +1,6 @@
 .env
 *.pem
+/certbot/
 /certs/*.pem
 /certs/*.key
 /certs/*.crt

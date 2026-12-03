@@ -83,6 +83,8 @@ services:
     volumes:
       - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - certs:/app/certs:ro
+      # Retos ACME de Let's Encrypt (certbot webroot) para HTTPS real.
+      - ./certbot/www:/var/www/certbot:ro
     depends_on:
       api:
         condition: service_healthy
