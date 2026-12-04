@@ -23,12 +23,14 @@ import (
 )
 
 type LeakCheckClient struct {
-	apiKey      string
-	sandbox     bool
-	client      *http.Client
-	mu          sync.Mutex
-	lastRequest time.Time
-	minInterval time.Duration
+	apiKey        string
+	sandbox       bool
+	client        *http.Client
+	mu            sync.Mutex
+	lastRequest   time.Time
+	minInterval   time.Duration
+	publicBaseURL string
+	proBaseURL    string
 }
 
 type leakCheckPublicResponse struct {
@@ -58,10 +60,12 @@ func NewLeakCheckClient(apiKey string, sandbox bool, timeout time.Duration) *Lea
 		interval = 350 * time.Millisecond
 	}
 	return &LeakCheckClient{
-		apiKey:      apiKey,
-		sandbox:     sandbox,
-		client:      &http.Client{Timeout: timeout},
-		minInterval: interval,
+		apiKey:        apiKey,
+		sandbox:       sandbox,
+		client:        &http.Client{Timeout: timeout},
+		minInterval:   interval,
+		publicBaseURL: "https://leakcheck.io/api/public",
+		proBaseURL:    "https://leakcheck.io/api/v2/query",
 	}
 }
 
@@ -121,6 +125,11 @@ func (c *LeakCheckClient) publicLookup(ctx context.Context, target string) (Prov
 		return ProviderResult{}, err
 	}
 	if !payload.Success {
+		// La API pública responde {"success":false,"error":"Not found"} cuando
+		// no hay coincidencias. Eso es un resultado limpio, no un fallo.
+		if isLeakCheckNotFound(payload.Error) {
+			return c.cleanResult(target), nil
+		}
 		msg := strings.TrimSpace(payload.Error)
 		if msg == "" {
 			msg = "respuesta no exitosa"
@@ -157,7 +166,11 @@ func (c *LeakCheckClient) waitForSlot(ctx context.Context) error {
 }
 
 func (c *LeakCheckClient) publicEndpoint(query string) string {
-	return "https://leakcheck.io/api/public?check=" + url.QueryEscape(query)
+	return c.publicBaseURL + "?check=" + url.QueryEscape(query)
+}
+
+func isLeakCheckNotFound(message string) bool {
+	return strings.Contains(strings.ToLower(strings.TrimSpace(message)), "not found")
 }
 
 func (c *LeakCheckClient) proLookup(ctx context.Context, target string) (ProviderResult, error) {
@@ -165,7 +178,7 @@ func (c *LeakCheckClient) proLookup(ctx context.Context, target string) (Provide
 		return ProviderResult{}, err
 	}
 	query := strings.TrimSpace(target)
-	endpoint := "https://leakcheck.io/api/v2/query/" + url.PathEscape(query) + "?limit=100"
+	endpoint := c.proBaseURL + "/" + url.PathEscape(query) + "?limit=100"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return ProviderResult{}, err
@@ -196,6 +209,9 @@ func (c *LeakCheckClient) proLookup(ctx context.Context, target string) (Provide
 		return ProviderResult{}, err
 	}
 	if !payload.Success {
+		if isLeakCheckNotFound(payload.Error) {
+			return c.cleanResult(target), nil
+		}
 		msg := strings.TrimSpace(payload.Error)
 		if msg == "" {
 			msg = "respuesta no exitosa"

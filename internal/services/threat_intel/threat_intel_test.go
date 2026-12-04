@@ -2,6 +2,8 @@ package threat_intel
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -123,6 +125,56 @@ func TestLeakCheckCleanResultIsLowRisk(t *testing.T) {
 	result := client.publicResult("user@example.com", leakCheckPublicResponse{Success: true, Found: 0})
 	if result.Score > 10 || result.Severity != "info" || len(result.Findings) != 0 {
 		t.Fatalf("resultado limpio inesperado: %+v", result)
+	}
+}
+
+func TestLeakCheckPublicNotFoundIsClean(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"success":false,"error":"Not found"}`))
+	}))
+	defer server.Close()
+
+	client := NewLeakCheckClient("", false, time.Second)
+	client.publicBaseURL = server.URL + "/api/public"
+	result, err := client.Analyze(context.Background(), "nobody@example.com")
+	if err != nil {
+		t.Fatalf("Not found no debería ser un error: %v", err)
+	}
+	if result.Source != "live" || result.Severity != "info" || result.Score > 10 || len(result.Findings) != 0 {
+		t.Fatalf("resultado limpio inesperado: %+v", result)
+	}
+}
+
+func TestLeakCheckProNotFoundIsClean(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"success":false,"error":"Not found"}`))
+	}))
+	defer server.Close()
+
+	client := NewLeakCheckClient("test-key", false, time.Second)
+	client.proBaseURL = server.URL + "/api/v2/query"
+	result, err := client.Analyze(context.Background(), "nobody@example.com")
+	if err != nil {
+		t.Fatalf("Not found no debería ser un error: %v", err)
+	}
+	if result.Source != "live" || result.Severity != "info" || len(result.Findings) != 0 {
+		t.Fatalf("resultado limpio inesperado: %+v", result)
+	}
+}
+
+func TestLeakCheckUnexpectedErrorStillFails(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"success":false,"error":"quota exceeded"}`))
+	}))
+	defer server.Close()
+
+	client := NewLeakCheckClient("", false, time.Second)
+	client.publicBaseURL = server.URL + "/api/public"
+	if _, err := client.Analyze(context.Background(), "user@example.com"); err == nil {
+		t.Fatal("un error real de LeakCheck debería seguir fallando")
 	}
 }
 
