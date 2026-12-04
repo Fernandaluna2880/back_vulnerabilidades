@@ -12,55 +12,64 @@ import (
 )
 
 type Config struct {
-	AppEnv              string
-	AppPort             string
-	DatabaseURL         string
-	RedisURL            string
-	JWTPrivateKeyPath   string
-	JWTPublicKeyPath    string
-	AESSecret           []byte
-	AccessTTL           time.Duration
-	RefreshTTL          time.Duration
-	PasswordPepper      string
-	CORSOrigins         []string
-	RateLimitPerMinute  int
-	LoginRateLimit      int
-	MaxRequestBodyBytes int64
-	LeakCheckAPIKey     string
-	ShodanAPIKey        string
-	VirusTotalAPIKey    string
-	ThreatIntelTimeout  time.Duration
-	ThreatIntelWorkers  int
-	SandboxMode         bool
-	SandboxModeSetting  string
-	TLSCertPath         string
-	TLSKeyPath          string
+	AppEnv                 string
+	AppPort                string
+	DatabaseURL            string
+	RedisURL               string
+	JWTPrivateKeyPath      string
+	JWTPublicKeyPath       string
+	AESSecret              []byte
+	AccessTTL              time.Duration
+	RefreshTTL             time.Duration
+	PasswordPepper         string
+	CORSOrigins            []string
+	RateLimitPerMinute     int
+	LoginRateLimit         int
+	MaxRequestBodyBytes    int64
+	LeakCheckAPIKey        string
+	ShodanAPIKey           string
+	VirusTotalAPIKey       string
+	ThreatIntelTimeout     time.Duration
+	ThreatIntelWorkers     int
+	SandboxMode            bool
+	SandboxModeSetting     string
+	SeedDemoData           bool
+	BootstrapAdminEmail    string
+	BootstrapAdminPassword string
+	BootstrapAdminName     string
+	TLSCertPath            string
+	TLSKeyPath             string
 }
 
-// los proveedores con clave usan su API real y los que no tienen clave usan sandbox individual.
+// Load valida la configuración. Por defecto el sistema trabaja en modo real
+// estricto: no genera datos simulados ni siembra datos de demostración.
 func Load() (*Config, error) {
 	cfg := &Config{
-		AppEnv:              get("APP_ENV", "development"),
-		AppPort:             get("APP_PORT", "8080"),
-		DatabaseURL:         get("DATABASE_URL", ""),
-		RedisURL:            get("REDIS_URL", ""),
-		JWTPrivateKeyPath:   get("JWT_PRIVATE_KEY_PATH", "/app/certs/jwt_private.pem"),
-		JWTPublicKeyPath:    get("JWT_PUBLIC_KEY_PATH", "/app/certs/jwt_public.pem"),
-		AccessTTL:           getDuration("ACCESS_TOKEN_TTL", 15*time.Minute),
-		RefreshTTL:          getDuration("REFRESH_TOKEN_TTL", 168*time.Hour),
-		PasswordPepper:      get("PASSWORD_PEPPER", "change-this-pepper"),
-		CORSOrigins:         splitList(get("CORS_ALLOWED_ORIGINS", "https://localhost")),
-		RateLimitPerMinute:  getInt("RATE_LIMIT_PER_MINUTE", 120),
-		LoginRateLimit:      getInt("LOGIN_RATE_LIMIT_PER_MINUTE", 10),
-		MaxRequestBodyBytes: int64(getInt("MAX_REQUEST_BODY_BYTES", 1048576)),
-		LeakCheckAPIKey:     getLeakCheckKey(),
-		ShodanAPIKey:        get("SHODAN_API_KEY", ""),
-		VirusTotalAPIKey:    get("VIRUSTOTAL_API_KEY", ""),
-		ThreatIntelTimeout:  getDuration("THREAT_INTEL_TIMEOUT", 12*time.Second),
-		ThreatIntelWorkers:  getInt("THREAT_INTEL_WORKERS", 4),
-		SandboxModeSetting:  strings.ToLower(get("SANDBOX_MODE", "auto")),
-		TLSCertPath:         get("TLS_CERT_PATH", "/app/certs/tls.crt"),
-		TLSKeyPath:          get("TLS_KEY_PATH", "/app/certs/tls.key"),
+		AppEnv:                 get("APP_ENV", "development"),
+		AppPort:                get("APP_PORT", "8080"),
+		DatabaseURL:            get("DATABASE_URL", ""),
+		RedisURL:               get("REDIS_URL", ""),
+		JWTPrivateKeyPath:      get("JWT_PRIVATE_KEY_PATH", "/app/certs/jwt_private.pem"),
+		JWTPublicKeyPath:       get("JWT_PUBLIC_KEY_PATH", "/app/certs/jwt_public.pem"),
+		AccessTTL:              getDuration("ACCESS_TOKEN_TTL", 15*time.Minute),
+		RefreshTTL:             getDuration("REFRESH_TOKEN_TTL", 168*time.Hour),
+		PasswordPepper:         get("PASSWORD_PEPPER", "change-this-pepper"),
+		CORSOrigins:            splitList(get("CORS_ALLOWED_ORIGINS", "https://localhost")),
+		RateLimitPerMinute:     getInt("RATE_LIMIT_PER_MINUTE", 120),
+		LoginRateLimit:         getInt("LOGIN_RATE_LIMIT_PER_MINUTE", 10),
+		MaxRequestBodyBytes:    int64(getInt("MAX_REQUEST_BODY_BYTES", 1048576)),
+		LeakCheckAPIKey:        getLeakCheckKey(),
+		ShodanAPIKey:           get("SHODAN_API_KEY", ""),
+		VirusTotalAPIKey:       get("VIRUSTOTAL_API_KEY", ""),
+		ThreatIntelTimeout:     getDuration("THREAT_INTEL_TIMEOUT", 12*time.Second),
+		ThreatIntelWorkers:     getInt("THREAT_INTEL_WORKERS", 4),
+		SandboxModeSetting:     strings.ToLower(get("SANDBOX_MODE", "never")),
+		SeedDemoData:           getBool("SEED_DEMO_DATA", false),
+		BootstrapAdminEmail:    strings.TrimSpace(get("BOOTSTRAP_ADMIN_EMAIL", "")),
+		BootstrapAdminPassword: get("BOOTSTRAP_ADMIN_PASSWORD", ""),
+		BootstrapAdminName:     get("BOOTSTRAP_ADMIN_NAME", "Administrador"),
+		TLSCertPath:            get("TLS_CERT_PATH", "/app/certs/tls.crt"),
+		TLSKeyPath:             get("TLS_KEY_PATH", "/app/certs/tls.key"),
 	}
 
 	if cfg.DatabaseURL == "" {
@@ -73,17 +82,14 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("los límites y el número de workers deben ser mayores a cero")
 	}
 
-	// LeakCheck tiene API pública sin clave: siempre puede consultar datos reales.
-	// Las claves de Shodan/VirusTotal siguen siendo opcionales.
-	hasAllKeys := cfg.ShodanAPIKey != "" && cfg.VirusTotalAPIKey != ""
+	// Modo real estricto por defecto: los proveedores solo consultan sus APIs.
+	// Un proveedor sin clave o con fallos devuelve error; nunca inventa datos.
+	// "always" queda reservado para demos explícitas y pruebas.
 	switch cfg.SandboxModeSetting {
-	case "auto":
-		cfg.SandboxMode = !hasAllKeys
+	case "auto", "never", "false", "0", "live":
+		cfg.SandboxMode = false
 	case "always", "true", "1", "sandbox":
 		cfg.SandboxMode = true
-	case "never", "false", "0", "live":
-		// Los proveedores con clave usan su API real; los que no, sandbox
-		// individual. LeakCheck funciona sin clave, así que nunca cae en sandbox.
 	default:
 		return nil, fmt.Errorf("SANDBOX_MODE inválido: %s", cfg.SandboxModeSetting)
 	}
@@ -104,25 +110,16 @@ func Load() (*Config, error) {
 	return cfg, nil
 }
 
-func (c *Config) UseSandbox(apiKey string) bool {
-	return c.SandboxMode || apiKey == ""
+// UseSandbox solo devuelve true en modo "always". La ausencia de clave ya no
+// activa datos simulados: el proveedor falla de forma explícita.
+func (c *Config) UseSandbox(_ string) bool {
+	return c.SandboxMode
 }
 
-// SandboxFor indica si un proveedor debe usar datos simulados.
-// LeakCheck tiene API pública gratuita: en modo "auto" consulta datos reales
-// aunque falten las claves de Shodan/VirusTotal.
-func (c *Config) SandboxFor(provider string) bool {
-	switch c.SandboxModeSetting {
-	case "always", "true", "1", "sandbox":
-		return true
-	case "never", "false", "0", "live":
-		return false
-	default: // auto
-		if provider == "leakcheck" || provider == "hibp" {
-			return false
-		}
-		return c.SandboxMode
-	}
+// SandboxFor indica si se permite generar datos simulados. Solo ocurre con
+// SANDBOX_MODE=always; el resto de modos es real estricto.
+func (c *Config) SandboxFor(_ string) bool {
+	return c.SandboxMode
 }
 
 func loadAESKey(cfg *Config) ([]byte, error) {
@@ -193,6 +190,21 @@ func getInt(key string, fallback int) int {
 		return fallback
 	}
 	return parsed
+}
+
+func getBool(key string, fallback bool) bool {
+	value, ok := os.LookupEnv(key)
+	if !ok || strings.TrimSpace(value) == "" {
+		return fallback
+	}
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "true", "1", "yes", "on":
+		return true
+	case "false", "0", "no", "off":
+		return false
+	default:
+		return fallback
+	}
 }
 
 func getDuration(key string, fallback time.Duration) time.Duration {

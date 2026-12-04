@@ -5,4 +5,5 @@
 /certs/*.key
 /certs/*.crt
 *.log
+/backups/
 .DS_Store

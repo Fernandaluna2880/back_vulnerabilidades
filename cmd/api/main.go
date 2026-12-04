@@ -69,8 +69,26 @@ func main() {
 	if err != nil {
 		log.Fatalf("cifrado AES: %v", err)
 	}
-	if err := db.Seed(ctx, aes, cfg.PasswordPepper); err != nil {
+	seedOptions := database.SeedOptions{
+		Demo:          cfg.SeedDemoData,
+		AdminEmail:    cfg.BootstrapAdminEmail,
+		AdminPassword: cfg.BootstrapAdminPassword,
+		AdminName:     cfg.BootstrapAdminName,
+	}
+	if err := db.Seed(ctx, aes, cfg.PasswordPepper, seedOptions); err != nil {
 		log.Fatalf("semilla inicial: %v", err)
+	}
+	if cfg.SandboxMode {
+		log.Printf("ADVERTENCIA: SANDBOX_MODE=always; se generarán datos simulados")
+	}
+	if cfg.SeedDemoData {
+		log.Printf("ADVERTENCIA: SEED_DEMO_DATA=true; se cargarán datos de demostración")
+	}
+	if cfg.ShodanAPIKey == "" {
+		log.Printf("aviso: SHODAN_API_KEY vacía; el proveedor shodan fallará en vez de simular datos")
+	}
+	if cfg.VirusTotalAPIKey == "" {
+		log.Printf("aviso: VIRUSTOTAL_API_KEY vacía; el proveedor virustotal fallará en vez de simular datos")
 	}
 
 	store, err := redisstore.New(cfg)

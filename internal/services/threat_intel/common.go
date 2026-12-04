@@ -82,6 +82,24 @@ func SeverityFromScore(score float64) string {
 	}
 }
 
+// DerivedConfidence calcula una confianza 0-100 a partir de la evidencia real
+// devuelta por el proveedor (fuentes, campos, puertos, detecciones, etc.).
+// No es una probabilidad reportada por la fuente: es una medida de cuánta
+// evidencia corroborante respalda el hallazgo.
+func DerivedConfidence(base float64, factors ...float64) float64 {
+	value := base
+	for _, factor := range factors {
+		value += factor
+	}
+	if value > 99 {
+		value = 99
+	}
+	if value < 1 {
+		value = 1
+	}
+	return math.Round(value)
+}
+
 func FallbackSummary(provider, reason string) string {
 	return fmt.Sprintf("%s ejecutado en modo sandbox de contingencia: %s", strings.ToUpper(provider), reason)
 }

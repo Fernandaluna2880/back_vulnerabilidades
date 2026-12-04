@@ -1,8 +1,7 @@
 package threat_intel
 
-
 //   - API real: https://api.shodan.io/shodan/host/{target}?key=...
-//   - Clave: SHODAN_API_KEY en .env. Si falta o falla -> sandbox / sandbox-fallback.
+//   - Clave: SHODAN_API_KEY en .env. Si falta o falla -> error (sin datos simulados).
 
 import (
 	"context"
@@ -48,14 +47,11 @@ func (c *ShodanClient) Analyze(ctx context.Context, target string) (ProviderResu
 	if c.sandbox {
 		return c.sandboxResult(target), nil
 	}
-	result, err := c.live(ctx, target)
-	if err != nil {
-		sandbox := c.sandboxResult(target)
-		sandbox.Source = "sandbox-fallback"
-		sandbox.Summary = FallbackSummary("shodan", err.Error())
-		return sandbox, nil
+	if c.apiKey == "" {
+		return ProviderResult{}, fmt.Errorf("SHODAN_API_KEY no configurada: no se generan datos simulados")
 	}
-	return result, nil
+	// Modo real estricto: los fallos se propagan en lugar de inventar resultados.
+	return c.live(ctx, target)
 }
 
 func (c *ShodanClient) live(ctx context.Context, target string) (ProviderResult, error) {
@@ -107,11 +103,13 @@ func (c *ShodanClient) buildResult(target string, ports []int, vulns, tags []str
 		indicators = append(indicators, fmt.Sprintf("tcp/%d", port))
 	}
 	indicators = append(indicators, vulns...)
+	// La confianza crece con cada puerto y vulnerabilidad realmente reportados.
+	confidence := DerivedConfidence(80, float64(len(ports))*1.5, float64(len(vulns))*3)
 	return ProviderResult{
 		Provider: "shodan", Source: source, Target: target,
 		Severity: SeverityFromScore(score), Score: roundScore(score),
 		Summary:    fmt.Sprintf("Superficie expuesta: %d puertos y %d vulnerabilidades reportadas.", len(ports), len(vulns)),
-		Confidence: 94, Indicators: indicators,
+		Confidence: confidence, Indicators: indicators,
 		Raw: map[string]any{"ports": ports, "vulnerabilities": vulns, "tags": tags, "last_update": lastUpdate},
 		Findings: []FindingDraft{{
 			Severity:    SeverityFromScore(score),

@@ -5,7 +5,8 @@ package threat_intel
 //     Devuelve fuentes y tipos de datos expuestos, nunca los valores. Gratis.
 //   - API Pro v2 (con clave): https://leakcheck.io/api/v2/query/{query}
 //     Devuelve registros completos. Requiere LEAKCHECK_API_KEY.
-//   - Sin clave configurada, se usa la API pública; si falla -> sandbox / sandbox-fallback.
+//   - Sin clave configurada, se usa la API pública real.
+//   - Modo real estricto: si la API falla, se devuelve error (sin sandbox-fallback).
 
 import (
 	"context"
@@ -74,14 +75,9 @@ func (c *LeakCheckClient) Analyze(ctx context.Context, target string) (ProviderR
 	if c.sandbox {
 		return c.sandboxResult(target), nil
 	}
-	result, err := c.live(ctx, target)
-	if err != nil {
-		sandbox := c.sandboxResult(target)
-		sandbox.Source = "sandbox-fallback"
-		sandbox.Summary = FallbackSummary("leakcheck", err.Error())
-		return sandbox, nil
-	}
-	return result, nil
+	// Modo real estricto: si LeakCheck falla se devuelve el error para que el
+	// escaneo quede marcado como fallido. No se generan hallazgos simulados.
+	return c.live(ctx, target)
 }
 
 func (c *LeakCheckClient) live(ctx context.Context, target string) (ProviderResult, error) {
@@ -251,6 +247,14 @@ func (c *LeakCheckClient) publicResult(target string, payload leakCheckPublicRes
 		indicators = indicators[:8]
 	}
 
+	// Confianza derivada de la evidencia: más fuentes y tipos de dato expuestos
+	// implican mayor corroboración. Sin coincidencias, la respuesta limpia de la
+	// API se considera fiable.
+	confidence := 90.0
+	if payload.Found > 0 {
+		confidence = DerivedConfidence(78, float64(len(sources))*1.5, float64(len(fields))*2)
+	}
+
 	return ProviderResult{
 		Provider:   "leakcheck",
 		Source:     "live",
@@ -258,7 +262,7 @@ func (c *LeakCheckClient) publicResult(target string, payload leakCheckPublicRes
 		Severity:   SeverityFromScore(score),
 		Score:      roundScore(score),
 		Summary:    summary,
-		Confidence: 92,
+		Confidence: confidence,
 		Indicators: indicators,
 		Raw: map[string]any{
 			"found":   payload.Found,
@@ -310,10 +314,14 @@ func (c *LeakCheckClient) proResult(target string, payload leakCheckProResponse)
 	if len(sources) > 8 {
 		sources = sources[:8]
 	}
+	confidence := 95.0
+	if payload.Found > 0 {
+		confidence = DerivedConfidence(86, float64(len(fields))*2, float64(payload.Found)/10)
+	}
 	return ProviderResult{
 		Provider: "leakcheck", Source: "live", Target: MaskIndicator(target),
 		Severity: SeverityFromScore(score), Score: roundScore(score),
-		Summary: summary, Confidence: 96, Indicators: sources,
+		Summary: summary, Confidence: confidence, Indicators: sources,
 		Raw:      map[string]any{"found": payload.Found, "fields": fields, "quota": payload.Quota, "mode": "pro"},
 		Findings: findings,
 	}

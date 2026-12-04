@@ -2,7 +2,7 @@ package threat_intel
 
 // [MODIFICADO - VIRUSTOTAL] Reputación de URLs, IPs y dominios.
 //   - API real: https://www.virustotal.com/api/v3/{urls|ip_addresses|domains}/{id}
-//   - Clave: VIRUSTOTAL_API_KEY en .env (header x-apikey). Si falta o falla -> sandbox / sandbox-fallback.
+//   - Clave: VIRUSTOTAL_API_KEY en .env (header x-apikey). Si falta o falla -> error (sin datos simulados).
 
 import (
 	"context"
@@ -53,14 +53,11 @@ func (c *VirusTotalClient) Analyze(ctx context.Context, target string) (Provider
 	if c.sandbox {
 		return c.sandboxResult(target), nil
 	}
-	result, err := c.live(ctx, target)
-	if err != nil {
-		sandbox := c.sandboxResult(target)
-		sandbox.Source = "sandbox-fallback"
-		sandbox.Summary = FallbackSummary("virustotal", err.Error())
-		return sandbox, nil
+	if c.apiKey == "" {
+		return ProviderResult{}, fmt.Errorf("VIRUSTOTAL_API_KEY no configurada: no se generan datos simulados")
 	}
-	return result, nil
+	// Modo real estricto: los fallos se propagan en lugar de inventar resultados.
+	return c.live(ctx, target)
 }
 
 func (c *VirusTotalClient) live(ctx context.Context, target string) (ProviderResult, error) {
@@ -122,10 +119,13 @@ func (c *VirusTotalClient) buildResult(target string, malicious, suspicious, har
 		indicators = append(indicators, "suspicious-detections")
 	}
 	description := fmt.Sprintf("Reputación analizada: %d motores maliciosos, %d sospechosos, %d limpios.", malicious, suspicious, harmless)
+	// La confianza se basa en cuántos motores aportaron evidencia y en el
+	// tamaño de la muestra analizada.
+	confidence := DerivedConfidence(80, float64(malicious)*4, float64(suspicious)*2, float64(harmless)/20)
 	return ProviderResult{
 		Provider: "virustotal", Source: source, Target: target,
 		Severity: SeverityFromScore(score), Score: roundScore(score),
-		Summary: description, Confidence: 92, Indicators: indicators,
+		Summary: description, Confidence: confidence, Indicators: indicators,
 		Raw: map[string]any{
 			"malicious": malicious, "suspicious": suspicious, "harmless": harmless,
 			"undetected": undetected, "reputation": reputation,

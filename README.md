@@ -29,7 +29,10 @@ curl -k https://localhost/readyz
 # https://localhost/swagger/index.html  (certificado autofirmado: aceptar aviso)
 ```
 
-Usuarios creados automáticamente en el primer arranque:
+Usuarios en el primer arranque:
+
+- **Modo real (por defecto, `SEED_DEMO_DATA=false`)**: solo se crea la cuenta administradora indicada en `BOOTSTRAP_ADMIN_EMAIL` y `BOOTSTRAP_ADMIN_PASSWORD` cuando la tabla `users` está vacía.
+- **Modo demo (`SEED_DEMO_DATA=true`)**: se crean las siguientes cuentas de demostración, además de datos ficticios. No usar en producción.
 
 | Email | Contraseña | Rol |
 | --- | --- | --- |
@@ -52,9 +55,9 @@ Referencia rápida para ubicarse en el proyecto sin recorrer todo el código.
 | **Lógica de negocio** | `internal/services/` | Reglas principales: auth/MFA, orquestación de análisis, workers, incidentes y tiempo real. |
 | **Consultas SQL / persistencia** | `internal/database/store.go` + `internal/database/migrations/` | `store.go` concentra consultas; migraciones definen esquema, índices y vistas. |
 | **Modelos y contratos** | `internal/models/models.go` | Entidades, requests/responses y validaciones del dominio. |
-| **Configuración y entorno** | `internal/config/config.go` + `.env.example` | Variables, defaults, validación y modo sandbox/real por proveedor. |
+| **Configuración y entorno** | `internal/config/config.go` + `.env.example` | Variables, defaults, validación y modo real estricto por proveedor. |
 | **Seguridad** | `internal/crypto/`, `internal/middleware/`, `internal/redis/token_store.go` | JWT, Argon2id, AES, MFA/TOTP, RBAC, rate limit, sanitización y manejo de sesiones. |
-| **Integraciones threat intel** | `internal/services/threat_intel/` | Clientes LeakCheck, Shodan, VirusTotal; sandbox/fallback y scoring. |
+| **Integraciones threat intel** | `internal/services/threat_intel/` | Clientes LeakCheck, Shodan, VirusTotal; APIs reales, scoring y confianza derivada. |
 | **Tiempo real** | `internal/services/realtime_hub.go` + `internal/handlers/events_handler.go` | Publicación y entrega de eventos por SSE/WebSocket. |
 | **Infra/ejecución** | `compose.yaml`, `Dockerfile`, `Makefile`, `deploy/nginx.conf` | Cómo se levanta, construye y expone el proyecto. |
 | **Documentación API** | `docs/` + `https://localhost/swagger/index.html` | Swagger/OpenAPI generado desde anotaciones. |
@@ -64,7 +67,7 @@ Referencia rápida para ubicarse en el proyecto sin recorrer todo el código.
 | Ruta | Qué contiene |
 | --- | --- |
 | `cmd/api/main.go` | **Punto de entrada**. Carga configuración, conecta DB/Redis, genera JWT manager, crea servicios, monta middlewares y rutas, arranca workers y hace shutdown graceful. |
-| `internal/config/config.go` | Lectura y validación de variables de entorno, TTLs, CORS, modo sandbox y carga/generación de la llave AES. |
+| `internal/config/config.go` | Lectura y validación de variables de entorno, TTLs, CORS, modo real estricto/sandbox y carga/generación de la llave AES. |
 | `internal/models/models.go` | Entidades (User, Asset, Scan, Finding, ThreatEvent, Incident, AuditLog, DashboardMetrics), structs de request/response y validaciones personalizadas (`uuid`, `strong_password`). |
 | `internal/models/errors.go` | Errores de dominio; `handlers/response.go` los traduce a códigos HTTP. |
 | `internal/handlers/` | Capa HTTP: un archivo por recurso (`auth`, `assets`, `scan`, `threat`, `incident`, `metrics`, `events`, `user`). `api.go` es el contenedor de dependencias; `response.go` tiene helpers comunes. |
@@ -74,10 +77,10 @@ Referencia rápida para ubicarse en el proyecto sin recorrer todo el código.
 | `internal/services/orchestrator.go` | Selecciona proveedores, los ejecuta en paralelo con semáforo y unifica resultados. |
 | `internal/services/incident_service.go` | Reglas de negocio de incidentes: bitácora, auditoría y eventos en tiempo real. |
 | `internal/services/realtime_hub.go` | Bus in-memory que distribuye eventos por usuario/rol a SSE y WebSocket. |
-| `internal/services/threat_intel/` | Clientes de **LeakCheck**, **Shodan** y **VirusTotal**, modo sandbox determinista y `common.go` con scoring/severidad. |
+| `internal/services/threat_intel/` | Clientes de **LeakCheck**, **Shodan** y **VirusTotal**, APIs reales y `common.go` con scoring/severidad y confianza derivada de la evidencia. |
 | `internal/database/db.go` | Pool pgx, reintento de conexión y ejecución de migraciones embebidas. |
 | `internal/database/migrations/` | `001_init.sql` (tablas), `002_indexes.sql`, `003_views.sql`, `004_asset_risk_fix.sql` (recrea las vistas), `005_leakcheck_provider.sql` (proveedor LeakCheck). |
-| `internal/database/seeder.go` | Datos de demostración: 3 usuarios, activos, scans, findings, amenazas, incidentes y auditoría. Solo si la tabla `users` está vacía. |
+| `internal/database/seeder.go` | Bootstrap de la cuenta administradora. Los datos de demostración solo se cargan con `SEED_DEMO_DATA=true`; en modo real también elimina registros `seed` de versiones anteriores. |
 | `internal/database/store.go` | Todas las consultas SQL y mapeo a modelos, incluido el cálculo de métricas del dashboard. |
 | `internal/redis/client.go` | Cliente Redis con timeout y ping inicial. |
 | `internal/redis/token_store.go` | Refresh tokens por familias, rotación, blacklist de JTI, desafíos MFA y anti-replay de códigos TOTP. |
@@ -105,7 +108,7 @@ grep -rn '\[MODIFICADO' --include='*.go' .
 | **2FA / MFA** | `internal/crypto/totp.go` | `[MODIFICADO - 2FA/MFA]` (TOTP, QR, validación) |
 | **2FA / MFA** | `internal/services/auth_service.go` | `[MODIFICADO - 2FA/MFA]` (setup/enable/disable/verify) |
 | **2FA / MFA** | `internal/handlers/auth_handler.go` | `[MODIFICADO - 2FA/MFA]` (endpoints `/auth/mfa/*`) |
-| **Modo real parcial** | `internal/config/config.go` | `[MODIFICADO - MODO REAL PARCIAL]` (`Load` + `UseSandbox`) |
+| **Modo real estricto** | `internal/config/config.go` | `Load`, `SandboxFor` y `UseSandbox` (sin datos simulados por defecto) |
 | **Mapa en el código** | `cmd/api/main.go` | `MAPA RÁPIDO` (justo antes de `main()`) |
 
 ---
@@ -143,11 +146,12 @@ Los workers de análisis son consumidores en segundo plano del mismo Redis: el h
 
 ### 4.1 Configuración y arranque
 
-`config.Load()` valida que existan `DATABASE_URL` y `REDIS_URL`, comprueba límites numéricos y define el modo sandbox:
+`config.Load()` valida que existan `DATABASE_URL` y `REDIS_URL`, comprueba límites numéricos y define el modo de datos:
 
 - **LeakCheck siempre está disponible sin clave** mediante su API pública gratuita (1 req/s). `LEAKCHECK_API_KEY` es opcional y activa la Pro API v2 (registros completos).
-- `SANDBOX_MODE=auto`: Shodan/VirusTotal se simulan si les falta la clave, pero **LeakCheck consulta datos reales** porque no necesita clave.
-- `SANDBOX_MODE=never`: cada proveedor con clave usa su API real; el que no tiene clave usa sandbox individual (`UseSandbox` devuelve `true` para clave vacía). LeakCheck público sigue en vivo.
+- `SANDBOX_MODE=never` (por defecto): **solo APIs reales**. Si un proveedor no tiene clave o falla, devuelve error y el escaneo se marca como fallido; nunca inventa hallazgos.
+- `SANDBOX_MODE=always`: genera datos simulados deterministas. Reservado para demos y pruebas explícitas.
+- `SEED_DEMO_DATA=false` (por defecto): no inserta activos, escaneos, amenazas ni incidentes de demostración. Solo crea la cuenta administradora inicial definida por `BOOTSTRAP_ADMIN_EMAIL`/`BOOTSTRAP_ADMIN_PASSWORD` cuando la tabla `users` está vacía.
 
 La llave AES se lee de `AES_256_KEY` (base64 de 32 bytes) o se genera en `AES_KEY_PATH`. Las llaves RSA y el certificado TLS los crea `certs/generate_certs.sh` antes de iniciar la API.
 
@@ -181,7 +185,8 @@ La llave AES se lee de `AES_256_KEY` (base64 de 32 bytes) o se genera en `AES_KE
 - `db.go` aplica migraciones embebidas y registra las versiones en `schema_migrations`.
 - El modelo es multiusuario: casi todas las consultas filtran por `owner_id`; los administradores pueden ver todo (`admin` flag).
 - `store.go` contiene consultas parametrizadas (sin concatenación SQL) y funciones `scanXxx` para mapear filas.
-- `seeder.go` solo siembra si no hay usuarios: útil para demo, no para producción.
+- `seeder.go` solo crea la cuenta administradora inicial si no hay usuarios. Los datos de demostración requieren `SEED_DEMO_DATA=true` y, en modo real, se eliminan los registros no-live antiguos: `seed`, `sandbox` y `sandbox-fallback` (escaneos, hallazgos, amenazas, incidentes, activos y auditoría).
+- Las cuentas sembradas por versiones anteriores (`admin@cyberpulse.local`, etc.) no se eliminan automáticamente: rótalas o desactívalas antes de usar la aplicación con datos reales.
 - Las vistas `v_asset_risk` y `v_security_posture` alimentan el dashboard.
 
 ### 4.5 Redis
@@ -206,7 +211,16 @@ Orchestrator.Analyze → LeakCheck/Shodan/VirusTotal en paralelo → findings + 
 UpdateScan(completed) → RealtimeHub.Publish("scan_completed")
 ```
 
-Modo sandbox: los clientes generan puntuaciones deterministas con FNV (mismo objetivo → mismo resultado) para que la demo sea estable. En modo real (`SANDBOX_MODE=never`), si un proveedor con clave falla, su cliente devuelve un resultado `sandbox-fallback` para no romper el flujo; si la clave está vacía usa directamente `sandbox`. El campo `source` del escaneo y del resultado indica `live`, `sandbox` o `sandbox-fallback`.
+Modo real estricto (por defecto): los clientes consultan las APIs y, si una fuente falla o falta su clave, devuelven error en lugar de simular datos. El campo `source` del escaneo y del resultado indica `live`; `sandbox` solo aparece si se activa explícitamente `SANDBOX_MODE=always`.
+
+**Modelo de riesgo y confianza**
+
+- `score` por hallazgo y `risk_score` por escaneo van de 0 a 100. El `risk_score` del escaneo es el **máximo** entre los proveedores consultados.
+- LeakCheck: `35 + 4×(coincidencias) + 3×(tipos de dato)`, con tope 98; sin coincidencias devuelve 4.
+- Shodan: base 8, más un peso por puerto sensible y 12 por cada vulnerabilidad reportada.
+- VirusTotal: `9×(motores maliciosos) + 4×(sospechosos) + 0.4×|reputación negativa|`.
+- Severidad: `info <20`, `low ≥20`, `medium ≥40`, `high ≥65`, `critical ≥85`.
+- `confidence` (0–99) es una **heurística derivada de la evidencia** real: más fuentes, campos expuestos, puertos o detecciones elevan el valor. No es una probabilidad reportada por la API.
 
 **Incidentes** (`incident_service.go`): creación/actualización/resolución con bitácora (`incident_events`), auditoría y notificación por usuario.
 
@@ -277,8 +291,10 @@ python3 docs/generate_openapi3.py docs   # convierte a OpenAPI 3
 | `RATE_LIMIT_PER_MINUTE`, `LOGIN_RATE_LIMIT_PER_MINUTE` | `120`, `10` | Límites general y de login. |
 | `MAX_REQUEST_BODY_BYTES` | `1048576` | Tope del cuerpo JSON. |
 | `LEAKCHECK_API_KEY` / `LEAKCHECK_APIKEY` | vacía | Opcional. Sin clave se usa la API pública gratuita de LeakCheck; con clave, la Pro API v2. |
-| `SHODAN_API_KEY`, `VIRUSTOTAL_API_KEY` | vacías | Proveedores reales. Sin clave, ese proveedor usa sandbox (en modo `never`). |
-| `SANDBOX_MODE` | `auto` | `auto` (LeakCheck real + Shodan/VT simulados sin clave), `always`, `never` (real por proveedor con clave). |
+| `SHODAN_API_KEY`, `VIRUSTOTAL_API_KEY` | vacías | Proveedores reales. Sin clave, ese proveedor devuelve error (sin datos simulados). |
+| `SANDBOX_MODE` | `never` | `never`/`auto` = solo APIs reales; `always` = datos simulados para demos y pruebas. |
+| `SEED_DEMO_DATA` | `false` | Si es `true`, inserta datos de demostración solo cuando la base no tiene usuarios. |
+| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | vacías | Crean la cuenta administradora inicial cuando `users` está vacía y el modo demo está desactivado. |
 | `THREAT_INTEL_TIMEOUT`, `THREAT_INTEL_WORKERS` | `12s`, `4` | Timeout por proveedor y nº de workers. |
 
 La lista completa está en `.env.example`.

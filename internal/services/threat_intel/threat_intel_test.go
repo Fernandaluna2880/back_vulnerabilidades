@@ -136,6 +136,27 @@ func TestFallbackPreservesSourceAndSummary(t *testing.T) {
 	}
 }
 
+func TestStrictProvidersFailWithoutKey(t *testing.T) {
+	ctx := context.Background()
+	if _, err := NewShodanClient("", false, time.Second).Analyze(ctx, "example.com"); err == nil {
+		t.Fatal("Shodan sin clave debería devolver error en modo real")
+	}
+	if _, err := NewVirusTotalClient("", false, time.Second).Analyze(ctx, "example.com"); err == nil {
+		t.Fatal("VirusTotal sin clave debería devolver error en modo real")
+	}
+}
+
+func TestDerivedConfidenceGrowsWithEvidence(t *testing.T) {
+	low := DerivedConfidence(80, 1)
+	high := DerivedConfidence(80, 10, 10)
+	if low >= high {
+		t.Fatalf("la confianza debería crecer con la evidencia: low=%f high=%f", low, high)
+	}
+	if high > 99 {
+		t.Fatalf("la confianza debe quedar en 0-99: %f", high)
+	}
+}
+
 func TestDeterministicHelpers(t *testing.T) {
 	score := DeterministicScore("cyberpulse", 0, 100)
 	if score < 0 || score > 100 {

@@ -43,14 +43,14 @@ func prepareEnvironment(t *testing.T) {
 	t.Setenv("VIRUSTOTAL_API_KEY", "")
 }
 
-func TestLoadEnablesSandboxWhenKeysAreMissing(t *testing.T) {
+func TestLoadDefaultsToStrictLiveWhenKeysAreMissing(t *testing.T) {
 	prepareEnvironment(t)
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.SandboxMode || !cfg.UseSandbox("") {
-		t.Fatal("sandbox automático no activado sin claves externas")
+	if cfg.SandboxMode || cfg.UseSandbox("") || cfg.SandboxFor("shodan") {
+		t.Fatal("el modo real estricto no debe activar sandbox sin claves externas")
 	}
 }
 
@@ -83,28 +83,45 @@ func TestLoadNeverModeAllowsPartialProviders(t *testing.T) {
 	if cfg.UseSandbox("shodan") || cfg.UseSandbox("vt") {
 		t.Fatal("proveedores con clave deberían usar datos reales")
 	}
-	if !cfg.UseSandbox("") {
-		t.Fatal("el proveedor sin clave debería usar sandbox individual")
+	if cfg.UseSandbox("") {
+		t.Fatal("un proveedor sin clave no debe simular datos")
 	}
 	if cfg.SandboxFor("leakcheck") {
 		t.Fatal("LeakCheck usa API pública: no debe caer en sandbox")
 	}
 }
 
-func TestLoadAutoUsesLiveLeakCheckWithoutKeys(t *testing.T) {
+func TestLoadAutoUsesLiveProvidersWithoutKeys(t *testing.T) {
 	prepareEnvironment(t)
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.SandboxMode {
-		t.Fatal("el modo auto debería simular proveedores con clave faltante")
+	if cfg.SandboxMode {
+		t.Fatal("el modo auto debe ser real estricto, sin datos simulados")
 	}
-	if cfg.SandboxFor("leakcheck") || cfg.SandboxFor("hibp") {
-		t.Fatal("LeakCheck público debe consultar datos reales sin clave")
+	if cfg.SandboxFor("leakcheck") || cfg.SandboxFor("hibp") || cfg.SandboxFor("shodan") {
+		t.Fatal("ningún proveedor debe usar sandbox en modo auto")
 	}
-	if !cfg.SandboxFor("shodan") {
-		t.Fatal("Shodan sin clave debería usar sandbox")
+}
+
+func TestLoadDisablesDemoDataByDefault(t *testing.T) {
+	prepareEnvironment(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SeedDemoData {
+		t.Fatal("SEED_DEMO_DATA debe estar desactivado por defecto")
+	}
+
+	t.Setenv("SEED_DEMO_DATA", "true")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.SeedDemoData {
+		t.Fatal("SEED_DEMO_DATA=true no activó los datos de demostración")
 	}
 }
 

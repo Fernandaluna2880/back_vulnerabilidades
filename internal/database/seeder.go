@@ -11,13 +11,30 @@ import (
 	"cyberpulse/backend/internal/crypto"
 )
 
-func (db *DB) Seed(ctx context.Context, aes *crypto.AESGCM, pepper string) error {
+// SeedOptions controla la carga inicial. Con Demo=false no se inserta ningún
+// dato simulado: solo se crea la cuenta administradora indicada por entorno.
+type SeedOptions struct {
+	Demo          bool
+	AdminEmail    string
+	AdminPassword string
+	AdminName     string
+}
+
+func (db *DB) Seed(ctx context.Context, aes *crypto.AESGCM, pepper string, opts SeedOptions) error {
 	var count int
 	if err := db.Pool.QueryRow(ctx, "SELECT COUNT(*) FROM users").Scan(&count); err != nil {
 		return err
 	}
 	if count > 0 {
-		return nil
+		if opts.Demo {
+			return nil
+		}
+		// Si la base ya existía con datos de demostración, se eliminan para
+		// dejar únicamente información generada por fuentes reales.
+		return db.purgeDemoData(ctx)
+	}
+	if !opts.Demo {
+		return db.seedBootstrapAdmin(ctx, pepper, opts)
 	}
 
 	accounts := []struct {
@@ -215,5 +232,68 @@ func (db *DB) Seed(ctx context.Context, aes *crypto.AESGCM, pepper string) error
 		}
 	}
 
+	return nil
+}
+
+// seedBootstrapAdmin crea la primera cuenta cuando la base está vacía y el modo
+// demo está desactivado. Las credenciales vienen del entorno, no del código.
+func (db *DB) seedBootstrapAdmin(ctx context.Context, pepper string, opts SeedOptions) error {
+	if opts.AdminEmail == "" || opts.AdminPassword == "" {
+		return fmt.Errorf("no hay usuarios y SEED_DEMO_DATA=false: define BOOTSTRAP_ADMIN_EMAIL y BOOTSTRAP_ADMIN_PASSWORD")
+	}
+	hash, err := crypto.HashPassword(opts.AdminPassword, pepper)
+	if err != nil {
+		return err
+	}
+	name := opts.AdminName
+	if name == "" {
+		name = "Administrador"
+	}
+	if _, err := db.Pool.Exec(ctx, `
+		INSERT INTO users (id, email, password_hash, full_name, role, is_active, mfa_enabled)
+		VALUES ($1, $2, $3, $4, 'admin', TRUE, FALSE)
+		ON CONFLICT DO NOTHING
+	`, uuid.New(), opts.AdminEmail, hash, name); err != nil {
+		return fmt.Errorf("creando administrador inicial: %w", err)
+	}
+	return nil
+}
+
+// purgeDemoData elimina los registros simulados de versiones anteriores: datos
+// sembrados (seed) y escaneos/amenazas generados en sandbox o fallback. Solo
+// toca filas no-live o con los valores exactos del seeder.
+func (db *DB) purgeDemoData(ctx context.Context) error {
+	demoIncidents := []string{
+		"Exposición de RDP en servidor perimetral",
+		"Credencial de buzón SOC filtrada",
+		"Cambio de reputación de dominio",
+		"Banner informativo en portal analítica",
+		"Verificación de cuenta sin hallazgos",
+	}
+	demoAssets := []string{
+		"produccion.cyberpulse.local",
+		"203.0.113.42",
+		"soc@cyberpulse.local",
+		"backup@legacy.example.com",
+		"analitica.example.org",
+		"https://status.example.org",
+	}
+
+	statements := []struct {
+		query string
+		args  []any
+	}{
+		{`DELETE FROM incidents WHERE title = ANY($1)`, []any{demoIncidents}},
+		{`DELETE FROM assets WHERE value = ANY($1)`, []any{demoAssets}},
+		{`DELETE FROM threat_events WHERE source_mode <> 'live'`, nil},
+		{`DELETE FROM findings WHERE evidence->>'seed' = 'true' OR scan_id IN (SELECT id FROM scans WHERE source <> 'live')`, nil},
+		{`DELETE FROM scans WHERE source <> 'live'`, nil},
+		{`DELETE FROM audit_logs WHERE user_agent = 'CyberPulse seeder' OR metadata->>'reason' = 'seed'`, nil},
+	}
+	for _, statement := range statements {
+		if _, err := db.Pool.Exec(ctx, statement.query, statement.args...); err != nil {
+			return fmt.Errorf("limpiando datos de demostración: %w", err)
+		}
+	}
 	return nil
 }
